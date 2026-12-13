@@ -45,7 +45,7 @@ async function start(){
  const ur=doc('users',ME.uid),prof={name:(ME.displayName||'').slice(0,60),email:ME.email||'',photo:ME.photoURL||'',lastSeen:now()};
  const us=await ur.get();if(us.exists)await ur.update(prof);else await ur.set({...prof,createdAt:now()});
  OWNER=await doc('config','owner').get().then(()=>true,()=>false);
- ADMIN=OWNER||(await doc('admins',ME.uid).get()).exists;
+ ADMIN=OWNER||(await doc('admins',ME.uid).get()).exists||await doc('adminEmails',(ME.email||'-').toLowerCase()).get().then(s=>s.exists,()=>false);
  const[app,syl]=await Promise.all([doc('config','app').get(),doc('config','syllabus').get()]);
  Object.assign(CFG,app.data()||{});useSyllabus(syl.data());
  try{const kd=await doc('keys',ME.uid).get();if(kd.exists){const k=kd.data();GM={...GM,k:k.k||GM.k,gn:k.gn||GM.gn,m:k.m||GM.m,ms:(k.ms&&k.ms.length?k.ms.map(m=>({n:m.n,d:m.d,l:m.l})):GM.ms)};sv('bcsGem',GM)}else if(GM.k||GM.gn)keysSave(GM)}catch(e){}
@@ -106,13 +106,14 @@ window.NSH={
    if(!x)return false;const o={};['id','h','c','cat','q','bcs','u','src','d','m','why'].forEach(k=>{if(x[k]!=null&&x[k]!=='')o[k]=String(x[k]).slice(0,k=='m'?3000:600)});if(x.im&&String(x.im).length<500)o.im=String(x.im);
    await r.set({x:o,by:ME.uid,n:String(S.name||ME.displayName||'').slice(0,40),at:now()});toast(' সবার জন্য গুরুত্বপূর্ণ মার্ক হলো');return true}
   catch(e){toast(' '+(e.code||e.message));return false}}};
-window.accountCard=()=>`<div class="fld acc"><div class="row"><img src="${q(ME&&ME.photoURL)}" alt="" referrerpolicy="no-referrer"><div><b>${q(ME&&ME.displayName)}</b><br><small class="mu">${q(ME&&ME.email)}${ADMIN?' · অ্যাডমিন':''}</small></div><button class="btn" data-adm="logout" style="margin-left:auto">লগ আউট</button></div></div>`;
+window.accountCard=()=>`<p class="mu">${Lg('ভার্সন','Version')} ${window.APPV||'-'}</p><div class="fld acc"><div class="row"><img src="${q(ME&&ME.photoURL)}" alt="" referrerpolicy="no-referrer"><div><b>${q(ME&&ME.displayName)}</b><br><small class="mu">${q(ME&&ME.email)}${ADMIN?' · অ্যাডমিন':''}</small></div><button class="btn" data-adm="logout" style="margin-left:auto">লগ আউট</button></div></div>`;
 
 /* ================= অ্যাডমিন ================= */
 let TAB='plan',DATA=null,FIND='',DRAFT=null,HIST=[];
 async function load(){const[u,a,b,h]=await Promise.all(['users','admins','blocked','history'].map(c=>c=='history'?db.collection(c).orderBy('at','desc').limit(10).get():db.collection(c).get()));
  DATA={users:u.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>(y.lastSeen||0)-(x.lastSeen||0)),admins:new Set(a.docs.map(d=>d.id)),blocked:new Set(b.docs.map(d=>d.id))};
- HIST=h.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>y.at-x.at).slice(0,10)}
+ DATA.mails=OWNER?(await db.collection('adminEmails').get()).docs.map(d=>d.id):[];DATA.users.forEach(u=>{if(DATA.mails.includes(String(u.email).toLowerCase()))DATA.admins.add(u.id)});
+  HIST=h.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>y.at-x.at).slice(0,10)}
 const again=()=>load().then(()=>{if(V=='admin')redraw()}).catch(e=>toast(' '+e.message));
 const day=t=>t?new Date(t).toLocaleString(LOC(),{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'—';
 const pagesOf=id=>{const r=ROWS.find(x=>x.id==id);return r?Object.values(r.done).reduce((a,v)=>a+v.filter(Boolean).length,0):0};
@@ -127,7 +128,7 @@ function sylTab(){const d=DRAFT;return`<div class="fld"><h3>বর্তমা�
 window.adminView=()=>{if(!ADMIN)return'';if(!DATA){again();return'<div class="empty">লোড হচ্ছে…</div>'}
  const tab=(k,l)=>`<button class="btn" data-adm="tab|${k}" style="${TAB==k?'border-color:var(--ac);color:var(--ac)':''}">${l}</button>`;
  return`<div class="adm"><h1>অ্যাডমিন</h1><div class="row" style="margin-bottom:12px">${tab('plan','✏ '+Lg('রুটিন এডিটর','Routine Editor'))}${tab('users','ইউজার')}${tab('perm',' অনুমতি')}${tab('syl','সিলেবাস CSV')}${tab('set','সেটিংস')}<button class="btn" data-adm="reload">↻</button></div>${
- TAB=='users'?`<div class="fld"><p>মোট ${bn(DATA.users.length)} · আজ সক্রিয় ${bn(DATA.users.filter(u=>now()-u.lastSeen<864e5).length)} · ব্লক ${bn(DATA.blocked.size)}</p><input type="search" id="afind" placeholder="নাম বা email খোঁজো" value="${q(FIND)}"><div id="alist">${userList()}</div><div class="row"><button class="btn" data-adm="csvusers">ইউজার লিস্ট CSV</button></div></div>`
+ TAB=='users'?`${OWNER?`<div class="fld"><h3>${Lg('ইমেইল দিয়ে অ্যাডমিন','Admin by email')}</h3><div class="row"><input type="email" id="amail" placeholder="name@gmail.com"><button class="btn pri" data-adm="addmail">${Lg('অ্যাডমিন বানাও','Make admin')}</button></div>${(DATA.mails||[]).map(m=>`<div class="au"><div class="nm">${q(m)}</div><button class="btn" data-adm="rmmail|${q(m)}">${Lg('সরাও','Remove')}</button></div>`).join('')}</div>`:''}<div class="fld"><p>মোট ${bn(DATA.users.length)} · আজ সক্রিয় ${bn(DATA.users.filter(u=>now()-u.lastSeen<864e5).length)} · ব্লক ${bn(DATA.blocked.size)}</p><input type="search" id="afind" placeholder="নাম বা email খোঁজো" value="${q(FIND)}"><div id="alist">${userList()}</div><div class="row"><button class="btn" data-adm="csvusers">ইউজার লিস্ট CSV</button></div></div>`
  :TAB=='perm'?permTab()
  :TAB=='plan'?planTab():TAB=='syl'?sylTab()
  :setTab()}</div>`};
@@ -187,9 +188,20 @@ const ranges=it=>it._r||(it._r=String(it.p||'').split(',').map(r=>{const[a,b]=r.
 const opt=(v,l,c)=>`<option value="${v}"${v==c?' selected':''}>${q(l)}</option>`;
 function viewItem(it){const c=SUB[it.s]||SUB.b,r=ranges(it).filter(r=>r[0]||r[1]);
  return`<article class="tk" style="--c:var(${c[0]})"><div class="tk-h"><div class="ico">${ic(c[1])}</div><div class="tk-t"><small>${sn(it.s)}${it.bk?' · '+q(it.bk):''}</small>${q(it.t||'—')}</div></div>${r.length?`<div class="rg">${r.map(([a,b])=>`<span>${a==b?bn(a):bn(a)+'–'+bn(b)}</span>`).join('')}</div>`:''}</article>`}
+/* বই: বিষয়ভিত্তিক তালিকা; একটাই হলে ফাঁকা ঘরে নিজে বসে, একাধিক হলে dropdown */
+const allIt=s=>PE.w.flatMap(w=>w.it||[]).filter(i=>i.s==s),books=s=>[...new Set(allIt(s).map(i=>String(i.bk||'').trim()).filter(Boolean))];
+const fill=()=>BK.forEach(s=>{const b=books(s);if(b.length==1)allIt(s).forEach(i=>{if(!String(i.bk||'').trim())i.bk=b[0]})});
+function bookField(k,it){const b=books(it.s);return b.length>1?`<select data-ef="${k}|bk">${opt('',Lg('বই বাছো','Choose book'),it.bk||'')}${b.map(v=>opt(q2(v),v,q2(it.bk||''))).join('')}${opt('__new',Lg('＋ নতুন বই…','＋ New book…'),'')}</select>`:`<input data-ef="${k}|bk" value="${q(it.bk||'')}" maxlength="100" placeholder="${Lg('বইয়ের নাম','Book name')}">`}
+const q2=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function setBook(it,val,el){const old=el.tagName=='INPUT'?String(it._o??it.bk??'').trim():'';delete it._o;
+ if(val=='__new')val=(prompt(Lg('নতুন বইয়ের নাম','New book name'))||'').trim()||it.bk||'';
+ val=val.trim().slice(0,100);it.bk=val;
+ const same=old&&val&&old!=val?allIt(it.s).filter(i=>i!==it&&i.bk==old):[];
+ if(same.length&&confirm(Lg('সব সাইকেলে "'+old+'" বদলে "'+val+'" হবে?\nCancel দিলে শুধু এখানে বদলাবে।','Rename "'+old+'" to "'+val+'" in all cycles?\nCancel changes only this one.')))same.forEach(i=>i.bk=val);
+ fill();redraw()}
 function editItem(x,j,it){const c=SUB[it.s]||SUB.b,k=`${x}|${j}`;
  return`<article class="tk ed" style="--c:var(${c[0]})"><div class="er"><select data-ef="${k}|s">${BK.map(s=>opt(s,sn(s),it.s)).join('')}</select><button class="btn" data-adm="irm|${x}.${j}">✕</button></div>
- <input data-ef="${k}|bk" value="${q(it.bk||'')}" maxlength="100" placeholder="${Lg('বইয়ের নাম','Book name')}"><input data-ef="${k}|t" value="${q(it.t)}" maxlength="300" placeholder="${Lg('টপিক','Topic')}">
+ ${bookField(k,it)}<input data-ef="${k}|t" value="${q(it.t)}" maxlength="300" placeholder="${Lg('টপিক','Topic')}">
  ${ranges(it).map((r,n)=>`<div class="er"><input type="number" min="1" data-ef="${k}|r|${n}|0" value="${q(r[0])}" placeholder="${Lg('পৃষ্ঠা থেকে','Page from')}"><input type="number" min="1" data-ef="${k}|r|${n}|1" value="${q(r[1])}" placeholder="${Lg('পৃষ্ঠা পর্যন্ত','Page to')}"></div>`).join('')}
  <div class="er"><button class="btn" data-adm="radd|${x}.${j}">＋ ${Lg('পৃষ্ঠা রেঞ্জ','Page range')}</button><select data-ef="${k}|d">${[0,1,2,3,4,5,6].map(i=>opt(i,wdn(ad(W[0].st,i)),dayOf(it))).join('')}</select></div></article>`}
 function weekHtml(w,x){const st=ad(W[0].st,7*x),ed=EDW.has(x),C=w.k=='C',dt=w.dt||[],days=[0,1,2,3,4,5,6].map(i=>ad(st,i)),
@@ -198,20 +210,20 @@ function weekHtml(w,x){const st=ad(W[0].st,7*x),ed=EDW.has(x),C=w.k=='C',dt=w.dt
   return`<div class="dr"><div class="dl"><b>${bn(d.getDate())}</b><small>${wdn(d)}</small></div><div class="dc">${ed?`<select data-ef="${x}|dt|${i}">${[['',Lg('অটো','Auto')],['s',Lg('পড়ার দিন','Study day')],['x',Lg('এক্সাম দিন','Exam day')],['f',Lg('ছুটি','Free day')]].map(([v,l])=>opt(v,l,dt[i]||'')).join('')}</select>`:''}${free[i]?`<div class="empty">${ic('leaf')} ${t('rest').split(' —')[0]}</div>`:''}${C&&i==exam?`<div class="empty ex">${ic('test')} ${q(peName(w))}</div>`:''}${its.map(([it,j])=>ed?editItem(x,j,it):viewItem(it)).join('')}${ed&&C?`<button class="btn" data-adm="iadd|${x}.${i}">＋ ${Lg('পড়া যোগ করো','Add lesson')}</button>`:''}${!ed&&!its.length&&!free[i]&&!(C&&i==exam)?'<div class="empty">—</div>':''}</div></div>`}).join('');
  return`<details class="wkc" data-pw="${x}" ${OPENW.has(x)?'open':''}><summary><span class="wn">${bn(x+1)}</span><span class="wt"><b>${q(peName(w))}</b><small>${fd(st)} – ${fd(days[6])}</small></span></summary><div class="wb"><div class="er"><button class="btn${ed?' pri':''}" data-adm="wed|${x}">${ed?Lg('✓ হয়ে গেছে','✓ Done'):Lg('✎ এডিট','✎ Edit')}</button>${ed?`<button class="btn" data-adm="wrm|${x}">${Lg('মুছো','Delete')}</button>`:''}</div>${ed?`<div class="er">${C?`<input type="number" min="1" data-ef="${x}|n" value="${w.n}" placeholder="${Lg('সাইকেল নম্বর','Cycle number')}">`:''}<input data-ef="${x}|lb" value="${q(w.lb||'')}" maxlength="60" placeholder="${Lg('সপ্তাহের নাম (ঐচ্ছিক)','Week name (optional)')}"></div>`:''}${body}</div></details>`}
 function planTab(){if(!PE)PE=peFrom(SYL||DEF_SYL);
- return`<div class="redit"><h2>${Lg('রুটিন এডিটর','Routine Editor')} <small>v4</small></h2>${PERR.length?`<div class="warn">${PERR.slice(0,8).map(q).join('<br>')}</div>`:''}
+ return`<div class="redit"><h2>${Lg('রুটিন এডিটর','Routine Editor')} <small>v${window.APPV||''}</small></h2>${PERR.length?`<div class="warn">${PERR.slice(0,8).map(q).join('<br>')}</div>`:''}
  <div class="er pbar"><button class="btn pri" data-adm="ppub">Publish</button><button class="btn" data-adm="pdisc">${Lg('বাতিল','Discard')}</button></div>${PE.w.map(weekHtml).join('')}
  <button class="btn pri plus" data-adm="addC">＋ ${Lg('নতুন সাইকেল','New cycle')}</button><div class="er"><button class="btn" data-adm="addR">＋ ${Lg('রিভিশন সপ্তাহ','Revision week')}</button><button class="btn" data-adm="addM">＋ ${Lg('মডেল টেস্ট','Model test')}</button></div></div>`}
-const peSet=(pf,val,commit)=>{if(!PE)return;const a=pf.split('|'),x=+a[0],w=PE.w[x];if(!w)return;PDIRTY=true;
+const peSet=(pf,val,commit,el)=>{if(!PE)return;const a=pf.split('|'),x=+a[0],w=PE.w[x];if(!w)return;PDIRTY=true;
  if(a[1]=='lb')w.lb=val.slice(0,60);else if(a[1]=='n')w.n=Math.max(1,Math.floor(+val)||1);
  else if(a[1]=='dt'){w.dt=w.dt||Array(7).fill('');w.dt[+a[2]]=val}
- else{const it=w.it&&w.it[+a[1]];if(!it)return;if(a[2]=='d')it.d=+val;else if(a[2]=='r'){const r=ranges(it);r[+a[3]][+a[4]]=val;it.p=r.map(([f,o])=>f&&o&&f!=o?f+'-'+o:f||o).filter(Boolean).join(',')}else it[a[2]]=val}
- if(commit&&['dt','d','s','n','lb'].some(k=>a[1]==k||a[2]==k))redraw()};
+ else{const it=w.it&&w.it[+a[1]];if(!it)return;if(a[2]=='bk'){if(commit)return setBook(it,val,el);if(el.tagName=='INPUT'){if(it._o===undefined)it._o=it.bk||'';it.bk=val}return}if(a[2]=='d')it.d=+val;else if(a[2]=='r'){const r=ranges(it);r[+a[3]][+a[4]]=val;it.p=r.map(([f,o])=>f&&o&&f!=o?f+'-'+o:f||o).filter(Boolean).join(',')}else it[a[2]]=val}
+ if(a[2]=='s')fill();if(commit&&['dt','d','s','n','lb'].some(k=>a[1]==k||a[2]==k))redraw()};
 /* নতুন সাইকেল: আগের সাইকেলের বিষয়, বই ও দিন; টপিক-পৃষ্ঠা ফাঁকা */
 const newC=()=>{const cs=PE.w.filter(w=>w.k=='C'),last=cs[cs.length-1],n=Math.max(0,...cs.map(w=>w.n))+1;
  return{k:'C',n,it:(last?last.it:BK.map(s=>({s}))).map((i,j)=>({s:i.s,bk:i.bk||'',t:'',p:'',d:last?dayOf(i):j,id:rid()})),dt:last&&last.dt?last.dt.slice():undefined}};
-const addW=w=>{PE.w.push(w);const x=PE.w.length-1;OPENW.add(x);EDW.add(x);PDIRTY=true;redraw()};
-document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset.ef;if(f)peSet(f,e.target.value,false)});
-document.addEventListener('change',e=>{const f=e.target.dataset&&e.target.dataset.ef;if(f)peSet(f,e.target.value,true)});
+const addW=w=>{PE.w.push(w);fill();const x=PE.w.length-1;OPENW.add(x);EDW.add(x);PDIRTY=true;redraw()};
+document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset.ef;if(f)peSet(f,e.target.value,false,e.target)});
+document.addEventListener('change',e=>{const f=e.target.dataset&&e.target.dataset.ef;if(f)peSet(f,e.target.value,true,e.target)});
 document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.pw!=null)d.open?OPENW.add(+d.dataset.pw):OPENW.delete(+d.dataset.pw)},true);
 addEventListener('beforeunload',e=>{if(PDIRTY){e.preventDefault();e.returnValue=''}});
 
@@ -221,7 +233,9 @@ const ACT={
  block:async id=>{if(!confirm('ইউজারকে block করবে?'))return;const b=db.batch();b.set(doc('blocked',id),{at:now()});b.delete(doc('board',id));await b.commit();again()},
  unblock:async id=>{await doc('blocked',id).delete();const p=(await doc('progress',id).get()).data();if(p)await doc('board',id).set({n:p.state.name||'User',done:p.state.done||{},log:p.state.log||{},at:now()});again()},
  mkadmin:async id=>{if(!confirm('এই ইউজারকে admin বানাবে?'))return;await doc('admins',id).set({at:now()});again()},
- unadmin:async id=>{await doc('admins',id).delete();again()},
+ addmail:async()=>{const m=$('#amail').value.trim().toLowerCase();if(!/^[^@\s/]+@[^@\s/]+\.[^@\s/]+$/.test(m))return toast(Lg('সঠিক email দাও','Enter a valid email'));await doc('adminEmails',m).set({at:now()});toast(Lg('অ্যাডমিন যোগ হয়েছে','Admin added'));again()},
+  rmmail:async m=>{if(!confirm(Lg('এই অ্যাডমিন সরাবে?','Remove this admin?')))return;const b=db.batch();b.delete(doc('adminEmails',m));DATA.users.filter(u=>String(u.email).toLowerCase()==m).forEach(u=>b.delete(doc('admins',u.id)));await b.commit();again()},
+  unadmin:async id=>{await doc('admins',id).delete();const u=DATA.users.find(u=>u.id==id);if(u&&u.email)await doc('adminEmails',u.email.toLowerCase()).delete();again()},
  reset:async id=>{if(!confirm('এই ইউজারের সব progress মুছবে?'))return;const b=db.batch();b.delete(doc('progress',id));b.delete(doc('board',id));await b.commit();again()},
  del:async id=>{if(!confirm('ইউজারের সব data মুছবে? (আবার ঢোকা বন্ধ করতে আগে Block করো)'))return;const b=db.batch();['users','progress','board'].forEach(c=>b.delete(doc(c,id)));await b.commit();again()},
  csvusers:()=>save_('users.csv',[['name','email','joined','last_seen','pages','admin','blocked'],...DATA.users.map(u=>[u.name,u.email,u.createdAt?new Date(u.createdAt).toISOString():'',new Date(u.lastSeen).toISOString(),pagesOf(u.id),DATA.admins.has(u.id),DATA.blocked.has(u.id)])]),
@@ -243,13 +257,13 @@ Object.assign(ACT,{
    addC:()=>addW(newC()),addR:()=>addW({k:'R',id:'n'+rid()}),addM:()=>addW({k:'M',id:'n'+rid()}),
   wed:x=>{x=+x;EDW.has(x)?EDW.delete(x):EDW.add(x);OPENW.add(x);redraw()},
   wrm:x=>{x=+x;if(PE.w.length<2||!confirm(Lg('এই সপ্তাহ মুছবে?','Delete this week?')))return;PE.w.splice(x,1);EDW.clear();OPENW.clear();PDIRTY=true;redraw()},
-  iadd:a=>{const[x,d]=a.split('.').map(Number),w=PE.w[x];w.it.push({s:BK.find(s=>!w.it.some(i=>i.s==s))||'b',t:'',p:'',bk:'',d,id:rid()});PDIRTY=true;redraw()},
+  iadd:a=>{const[x,d]=a.split('.').map(Number),w=PE.w[x];w.it.push({s:BK.find(s=>!w.it.some(i=>i.s==s))||'b',t:'',p:'',bk:'',d,id:rid()});fill();PDIRTY=true;redraw()},
   radd:a=>{const[x,j]=a.split('.').map(Number);ranges(PE.w[x].it[j]).push(['','']);redraw()},
   irm:a=>{const[x,j]=a.split('.').map(Number),it=PE.w[x].it[j];if((it.t||it.p)&&!confirm(Lg('এই পড়াটা মুছবে?','Delete this lesson?')))return;PE.w[x].it.splice(j,1);PDIRTY=true;redraw()},
   pdisc:()=>{if(PDIRTY&&!confirm(Lg('সব অসেভ পরিবর্তন বাদ যাবে?','Discard all unsaved changes?')))return;PE=null;PDIRTY=false;PERR=[];OPENW=new Set();EDW=new Set();redraw()},
 ppub:async()=>{const o=JSON.parse(JSON.stringify(PE)),er=[],ns=new Set();let cyc=0,drop=0;
   o.w.forEach((w,x)=>{const nm='সপ্তাহ '+bn(x+1)+' ('+peName(w)+')';
-   if(w.k=='C'){cyc++;if(ns.has(w.n))er.push(nm+': Cycle নম্বর দুইবার আছে');ns.add(w.n);const n0=w.it.length;w.it.forEach(i=>{delete i._a;delete i._r;i.bk=String(i.bk||'').trim().slice(0,100);if(!String(i.t||'').trim()&&i.p)i.t=i.bk||sn(i.s)});w.it=w.it.filter(i=>String(i.t||'').trim());drop+=n0-w.it.length;
+   if(w.k=='C'){cyc++;if(ns.has(w.n))er.push(nm+': Cycle নম্বর দুইবার আছে');ns.add(w.n);const n0=w.it.length;w.it.forEach(i=>{delete i._a;delete i._r;delete i._o;i.bk=String(i.bk||'').trim().slice(0,100);if(!String(i.t||'').trim()&&i.p)i.t=i.bk||sn(i.s)});w.it=w.it.filter(i=>String(i.t||'').trim());drop+=n0-w.it.length;
     if(!w.it.length)er.push(nm+': অন্তত একটি পড়া (টপিক সহ) দাও, অথবা সপ্তাহটা মুছে দাও');
     w.it.forEach(i=>{i.t=String(i.t).trim().slice(0,300);i.p=String(i.p||'').replace(/\s/g,'');i.d=Number.isInteger(+i.d)&&+i.d>=0&&+i.d<7?+i.d:-1;
      if(i.p&&!PGRE.test(i.p))er.push(nm+': পৃষ্ঠার format ঠিক নয় — '+i.p);else if(i.p&&i.p.split(',').some(r=>{const[a,b]=r.split('-').map(Number);return b<a}))er.push(nm+': পৃষ্ঠার রেঞ্জ উল্টো — '+i.p)})}
