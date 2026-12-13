@@ -6,8 +6,8 @@ if(!window.FB||!window.firebase){gate('<h2>Firebase লোড হয়নি</h
 firebase.initializeApp(window.FB);
 const auth=firebase.auth(),db=firebase.firestore(),now=()=>Date.now(),doc=(c,id)=>db.collection(c).doc(id);
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
-let ME=null,OWNER=false,ADMIN=false,READY=false,CFG={notice:'',signups:true,start:'2026-06-12'},timer=0,dirty=false,SENT=0,SEEN=0,ROWS=[],SYL=null,unsub=[];
-const defaults=()=>({id:ME.uid,log:{},name:(ME.displayName||'').slice(0,40),start:CFG.start,weekend:[5],off:{},done:{},theme:S.theme||'',sc:S.sc||false,dm:{}});
+let ME=null,OWNER=false,ADMIN=false,READY=false,CFG={notice:'',signups:true,start:'2026-06-12'},timer=0,dirty=false,SENT=0,SEEN=0,ROWS=[],SYL=null,unsub=[],PERM_ME={},NBO=false,NSHOW='',NSEENT=0,KT=0;
+const defaults=()=>({id:ME.uid,log:{},name:(ME.displayName||'').slice(0,40),start:CFG.start,weekend:(CFG.dweekend&&CFG.dweekend.length?CFG.dweekend.slice():[5]),off:{},done:{},theme:S.theme||'',sc:S.sc||false,dm:{}});
 const applyState=st=>{Object.assign(S,defaults(),st||{},{id:ME.uid});build();document.documentElement.dataset.theme=S.theme;scx()};
 const typing=()=>/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement||{}).tagName);
 const refresh=()=>{if(READY&&!typing()&&V!='admin')redraw()};
@@ -47,6 +47,8 @@ async function start(){
  ADMIN=OWNER||(await doc('admins',ME.uid).get()).exists;
  const[app,syl]=await Promise.all([doc('config','app').get(),doc('config','syllabus').get()]);
  Object.assign(CFG,app.data()||{});useSyllabus(syl.data());
+ try{const kd=await doc('keys',ME.uid).get();if(kd.exists){const k=kd.data();GM={...GM,k:k.k||GM.k,gn:k.gn||GM.gn,m:k.m||GM.m,ms:(k.ms&&k.ms.length?k.ms.map(m=>({n:m.n,d:m.d,l:m.l})):GM.ms)};sv('bcsGem',GM)}else if(GM.k||GM.gn)keysSave(GM)}catch(e){}
+ try{PERM_ME=(await doc('perms',ME.uid).get()).data()||{}}catch(e){}
  await new Promise((ok,no)=>{let first=true;unsub.push(doc('progress',ME.uid).onSnapshot({includeMetadataChanges:true},s=>{
    if(s.metadata.hasPendingWrites)return;
    if(!s.exists){if(s.metadata.fromCache)return;applyState();READY=true;dirty=true;flush()}
@@ -57,10 +59,52 @@ async function start(){
  unsub.push(doc('blocked',ME.uid).onSnapshot(s=>{if(s.exists)stop('<h2>🚫 অ্যাকাউন্ট ব্লক করা হয়েছে</h2>')},()=>{}));
  unsub.push(ur.onSnapshot(s=>{if(!s.exists&&!s.metadata.fromCache)out()},()=>{}));
  unsub.push(doc('config','app').onSnapshot(s=>{Object.assign(CFG,s.data()||{});refresh()},()=>{}));
+ unsub.push(doc('perms',ME.uid).onSnapshot(s=>{PERM_ME=s.data()||{};applyPerms();refresh()},()=>{}));
+ unsub.push(db.collection('stars').orderBy('at','desc').limit(150).onSnapshot(s=>{const m={},ok=u=>/^https?:\/\//i.test(u||'')?u:'';s.docs.forEach(d=>{const v=d.data(),x=v.x||{};m[d.id]={...x,id:d.id,u:ok(x.u),im:ok(x.im),ai:1,sv:v.at||0,by:v.by,bn:String(v.n||'')}});Object.keys(NSV).forEach(k=>delete NSV[k]);Object.assign(NSV,m);if(V=='news')refresh()},()=>{}));
  unsub.push(doc('config','syllabus').onSnapshot(s=>{if(s.metadata.fromCache)return;const d=s.data();if((d&&d.at)!=(SYL&&SYL.at)){useSyllabus(d);build();SEL=null;refresh()}},()=>{}));
- $('#navadm').hidden=!ADMIN;ungate();build();render()}
+ $('#navadm').hidden=!ADMIN;applyPerms();ungate();build();render()}
 
-window.topBar=()=>CFG.notice&&V!='admin'?`<div class="notice">📢 ${q(CFG.notice)}</div>`:'';
+window.topBar=()=>'';
+const can=k=>ADMIN||(PERM_ME&&PERM_ME[k]!==undefined?!!PERM_ME[k]:(CFG.perm&&CFG.perm[k]!==undefined?!!CFG.perm[k]:true));window.can=can;
+const applyPerms=()=>{[['news','news'],['lb','lb']].forEach(([k,v])=>{const b=document.querySelector('.nv[data-v="'+v+'"]');if(b)b.hidden=!can(k)})};
+
+/* ---- নোটিশ: শুধু ড্যাশবোর্ডে, শুরুর কার্ডের নিচে এক লাইনে ---- */
+window.nbseen=()=>{const id=String(CFG.nid||'');if(CFG.nmode=='once'&&S.nseen!=id){S.nseen=id;save()}NSHOW=''};
+window.noticeBar=()=>{const t=String(CFG.notice||'').trim();if(!t||V!='dash')return'';if(CFG.nexp&&now()>CFG.nexp)return'';
+ const once=CFG.nmode=='once',id=String(CFG.nid||'');
+ if(once){if(S.nseen==id&&NSHOW!=id)return'';NSHOW=id;if(!NSEENT)NSEENT=setTimeout(()=>{NSEENT=0;if(NSHOW==id&&S.nseen!=id){S.nseen=id;save()}},12000)}
+ return`<div class="nbar rise${NBO?' open':''}"><span class="ni">📢</span><div class="nm"><span>${q(t)}</span></div>${once?'<button class="nx" data-nbx="1" aria-label="বুঝেছি">✕</button>':'<span class="ncv">⌄</span>'}</div>`};
+window.nbfit=()=>{document.querySelectorAll('.nbar .nm').forEach(n=>{const sp=n.firstElementChild;if(!sp)return;sp.classList.remove('mq');if(n.parentElement.classList.contains('open'))return;const w=sp.scrollWidth,c=n.clientWidth;if(w>c+2){sp.classList.add('mq');sp.style.setProperty('--nd',Math.max(10,Math.round((w+c)/60))+'s')}})};
+document.addEventListener('click',e=>{const x=e.target.closest('[data-nbx]');if(x){S.nseen=String(CFG.nid||'');NSHOW='';save();redraw();return}const b=e.target.closest('.nbar');if(b){NBO=!NBO;b.classList.toggle('open',NBO);nbfit()}});
+
+/* ---- API key: শুধু নিজের অ্যাকাউন্টে (rules: শুধু ওই ইউজারই পড়তে পারে) ---- */
+const keysSave=g=>{clearTimeout(KT);KT=setTimeout(()=>{if(!ME||!READY)return;doc('keys',ME.uid).set({k:g.k||'',gn:g.gn||'',m:g.m||'',ms:(g.ms||[]).slice(0,40).map(m=>({n:m.n,d:m.d,l:m.l})),at:now()}).catch(()=>{})},800)};window.keysSave=keysSave;
+
+/* ---- অ্যাকাউন্ট ডিলিট (Google দিয়ে আবার নিশ্চিত করে) ---- */
+window.deleteAccount=async()=>{
+ if(!confirm('তোমার অ্যাকাউন্ট, অগ্রগতি ও key সব চিরতরে মুছে যাবে। আর ফেরানো যাবে না। এগোবে?'))return;
+ const u=auth.currentUser;if(!u)return;
+ try{await u.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider())}catch(e){return toast('⚠️ Google দিয়ে নিশ্চিত করা হয়নি')}
+ if(!confirm('শেষবার জিজ্ঞেস করছি — সত্যিই ডিলিট করবে?'))return;
+ READY=false;dirty=false;clearTimeout(timer);unsub.forEach(f=>f());unsub=[];
+ try{const b=db.batch();['progress','board','keys','users'].forEach(c=>b.delete(doc(c,u.uid)));await b.commit();await u.delete()}
+ catch(e){console.error(e);gate('<h2>ডিলিট শেষ হয়নি</h2><p>'+q(e.code||e.message)+'</p><button class="btn" onclick="location.reload()">আবার চেষ্টা করো</button>');return}
+ ['bcsGem','bcsSave','bcsAI','bcsNews2','bcsImg','bcsImg3'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});
+ gate('<h2>অ্যাকাউন্ট ডিলিট হয়ে গেছে</h2><p class="mu">তোমার সব তথ্য মুছে ফেলা হয়েছে।</p>');
+ db.terminate().then(()=>db.clearPersistence()).catch(()=>{});
+};
+
+/* ---- সবার জন্য শেয়ার করা নিউজ ক্যাশ ও গুরুত্বপূর্ণ তারা ---- */
+window.NSH={
+ async getMany(ids){return Promise.all(ids.slice(0,40).map(id=>doc('newsai',id).get().then(s=>[id,s.exists?s.data():null],()=>[id,null])))},
+ async get(id){try{const s=await doc('newsai',id).get();return s.exists?s.data():null}catch(e){return null}},
+ put(id,o){if(!READY||!ME||!o||!o.h||o.tr)return;const t=(v,n)=>String(v||'').slice(0,n),d={h:t(o.h,300),c:t(o.c,600),cat:t(o.cat,40),q:t(o.q,80),bcs:t(o.bcs,300),lf:o.lf?1:0,imp:Math.min(3,+o.imp||0),m:t(o.m,3000),why:t(o.why,400),at:now(),by:ME.uid},r=doc('newsai',id);
+  return r.get().then(s=>s.exists?(o.m&&!s.data().m?r.update({m:d.m,why:d.why,q:d.q,bcs:d.bcs}):0):r.set(d)).catch(()=>{})},
+ async star(id,x,on){if(!READY||!ME)return false;const r=doc('stars',id);
+  try{if(!on){const cur=NSV[id];if(cur&&cur.by!=ME.uid&&!ADMIN){toast('এটা অন্য কেউ গুরুত্বপূর্ণ করেছেন — তুমি তুলে নিতে পারবে না');return false}await r.delete();toast('☆ গুরুত্বপূর্ণ মার্ক সরানো হয়েছে');return true}
+   if(!x)return false;const o={};['id','h','c','cat','q','bcs','u','src','d','m','why'].forEach(k=>{if(x[k]!=null&&x[k]!=='')o[k]=String(x[k]).slice(0,k=='m'?3000:600)});if(x.im&&String(x.im).length<500)o.im=String(x.im);
+   await r.set({x:o,by:ME.uid,n:String(S.name||ME.displayName||'').slice(0,40),at:now()});toast('⭐ সবার জন্য গুরুত্বপূর্ণ মার্ক হলো');return true}
+  catch(e){toast('⚠️ '+(e.code||e.message));return false}}};
 window.accountCard=()=>`<div class="fld acc"><div class="row"><img src="${q(ME&&ME.photoURL)}" alt="" referrerpolicy="no-referrer"><div><b>${q(ME&&ME.displayName)}</b><br><small class="mu">${q(ME&&ME.email)}${ADMIN?' · অ্যাডমিন':''}</small></div><button class="btn" data-adm="logout" style="margin-left:auto">লগ আউট</button></div></div>`;
 
 /* ================= অ্যাডমিন ================= */
@@ -73,7 +117,7 @@ const day=t=>t?new Date(t).toLocaleString('bn-BD',{day:'numeric',month:'short',h
 const pagesOf=id=>{const r=ROWS.find(x=>x.id==id);return r?Object.values(r.done).reduce((a,v)=>a+v.filter(Boolean).length,0):0};
 function userList(){const f=FIND.toLowerCase(),L=DATA.users.filter(u=>(u.name+' '+u.email).toLowerCase().includes(f));
  return L.map(u=>{const bl=DATA.blocked.has(u.id),ad=DATA.admins.has(u.id),me=u.id==ME.uid,locked=me||(ad&&!OWNER),b=(a,l)=>`<button class="btn" data-adm="${a}|${q(u.id)}">${l}</button>`;
-  return`<div class="au"><img src="${q(u.photo)}" alt="" referrerpolicy="no-referrer"><div class="nm"><b>${q(u.name||'—')}</b> ${ad?'<span class="pill ok">admin</span>':''}${bl?'<span class="pill no">blocked</span>':''}<br><small class="mu">${q(u.email)}<br>শেষ এসেছে ${day(u.lastSeen)} · ${bn(pagesOf(u.id))} পৃষ্ঠা</small></div><div class="row">${b('view','বিস্তারিত')}${locked?'':(ad?'':b(bl?'unblock':'block',bl?'Unblock':'Block'))+(OWNER&&!bl?b(ad?'unadmin':'mkadmin',ad?'Admin সরাও':'Admin বানাও'):'')+(ad?'':b('reset','Progress reset')+b('del','Delete'))}</div></div>`}).join('')||'<div class="empty">কোনো ইউজার নেই</div>'}
+  return`<div class="au"><img src="${q(u.photo)}" alt="" referrerpolicy="no-referrer"><div class="nm"><b>${q(u.name||'—')}</b> ${ad?'<span class="pill ok">admin</span>':''}${bl?'<span class="pill no">blocked</span>':''}<br><small class="mu">${q(u.email)}<br>শেষ এসেছে ${day(u.lastSeen)} · ${bn(pagesOf(u.id))} পৃষ্ঠা</small></div><div class="row">${b('view','বিস্তারিত')}${b('perm','অনুমতি')}${locked?'':(ad?'':b(bl?'unblock':'block',bl?'Unblock':'Block'))+(OWNER&&!bl?b(ad?'unadmin':'mkadmin',ad?'Admin সরাও':'Admin বানাও'):'')+(ad?'':b('reset','Progress reset')+b('del','Delete'))}</div></div>`}).join('')||'<div class="empty">কোনো ইউজার নেই</div>'}
 const lessons=t=>t.trim().split('\n').length;
 function sylTab(){const d=DRAFT;return`<div class="fld"><h3>বর্তমান সিলেবাস</h3><p>${SYL?'আপডেট: '+day(SYL.at)+' · '+q(SYL.by):'বিল্ট-ইন সিলেবাস'} · ${bn(Object.keys(L).length)}টি Cycle</p><div class="row"><button class="btn" data-adm="dl">CSV ডাউনলোড</button></div></div>
  <div class="fld"><h3>নতুন সিলেবাস আপলোড</h3><p>ওপরের CSV ডাউনলোড করে Excel-এ এডিট করো, তারপর "CSV UTF-8" হিসেবে সেভ করে এখানে দাও। পৃষ্ঠা [3-12,298-304] এভাবে bracket-এর ভেতরে রাখো।</p><input type="file" id="sylfile" accept=".csv,.txt">
@@ -81,10 +125,31 @@ function sylTab(){const d=DRAFT;return`<div class="fld"><h3>বর্তমা�
  <div class="fld"><h3>আগের ভার্সন</h3>${HIST.map(h=>`<div class="au"><div class="nm">${day(h.at)} · ${bn(lessons(h.text))} Cycle</div><button class="btn" data-adm="restore|${q(h.id)}">ফিরিয়ে আনো</button></div>`).join('')||'<p>এখনো কিছু নেই</p>'}</div>`}
 window.adminView=()=>{if(!ADMIN)return'';if(!DATA){again();return'<div class="empty">লোড হচ্ছে…</div>'}
  const tab=(k,l)=>`<button class="btn" data-adm="tab|${k}" style="${TAB==k?'border-color:var(--ac);color:var(--ac)':''}">${l}</button>`;
- return`<div class="adm"><h1>🛡️ অ্যাডমিন</h1><div class="row" style="margin-bottom:12px">${tab('users','ইউজার')}${tab('syl','সিলেবাস')}${tab('set','সেটিংস')}<button class="btn" data-adm="reload">↻</button></div>${
+ return`<div class="adm"><h1>🛡️ অ্যাডমিন</h1><div class="row" style="margin-bottom:12px">${tab('users','ইউজার')}${tab('perm','🔐 অনুমতি')}${tab('syl','সিলেবাস')}${tab('set','সেটিংস')}<button class="btn" data-adm="reload">↻</button></div>${
  TAB=='users'?`<div class="fld"><p>মোট ${bn(DATA.users.length)} · আজ সক্রিয় ${bn(DATA.users.filter(u=>now()-u.lastSeen<864e5).length)} · ব্লক ${bn(DATA.blocked.size)}</p><input type="search" id="afind" placeholder="নাম বা email খোঁজো" value="${q(FIND)}"><div id="alist">${userList()}</div><div class="row"><button class="btn" data-adm="csvusers">ইউজার লিস্ট CSV</button></div></div>`
+ :TAB=='perm'?permTab()
  :TAB=='syl'?sylTab()
- :`<div class="fld"><h3>📢 নোটিশ</h3><textarea id="anotice" rows="3">${q(CFG.notice)}</textarea><h3>নতুন ইউজারের শুরুর তারিখ</h3><input type="date" id="astart" value="${q(CFG.start)}"><p style="margin-top:12px"><label><input type="checkbox" id="asign"${CFG.signups!==false?' checked':''}> নতুন রেজিস্ট্রেশন চালু</label></p><button class="btn" data-adm="savecfg">সেভ করো</button></div>`}</div>`};
+ :setTab()}</div>`};
+
+/* ---- অনুমতি ও সেটিংস ট্যাব ---- */
+const PERMS=[['start','🚀 শুরুর তারিখ বদলানো'],['weekend','🌿 সাপ্তাহিক ছুটি বদলানো'],['dm','📅 কোন দিন কোন বিষয় — সাজানো'],['name','👤 নাম বদলানো'],['export','💾 ব্যাকআপ নামানো'],['reset','🧹 নিজের অগ্রগতি মুছে ফেলা'],['del','🗑️ নিজের অ্যাকাউন্ট ডিলিট'],['keys','🔑 নিজের API key বসানো'],['news','📰 নিউজ কর্নার দেখা'],['star','⭐ খবর গুরুত্বপূর্ণ মার্ক করা'],['lb','🏆 লিডারবোর্ড দেখা']];
+let PD=null,PUID='',PU=null;
+const pdef=k=>(CFG.perm&&CFG.perm[k]!==undefined)?!!CFG.perm[k]:true;
+async function loadPerm(id){PUID=id;PU=null;redraw();try{PU=(await doc('perms',id).get()).data()||{}}catch(e){PU={};toast('⚠️ '+e.code)}redraw()}
+function permTab(){const D=PD||(PD=Object.fromEntries(PERMS.map(([k])=>[k,pdef(k)]))),us=DATA.users;
+ const defs=PERMS.map(([k,l])=>`<div class="prm"><span>${l}</span><select class="dd" data-perm="d|${k}"><option value="1"${D[k]?' selected':''}>অনুমতি আছে</option><option value="0"${D[k]?'':' selected'}>বন্ধ</option></select></div>`).join('');
+ const ov=PERMS.map(([k,l])=>{const v=PU&&PU[k]!==undefined?(PU[k]?'1':'0'):'';return`<div class="prm"><span>${l}</span><select class="dd" data-perm="u|${k}"><option value=""${v===''?' selected':''}>ডিফল্ট (${pdef(k)?'আছে':'বন্ধ'})</option><option value="1"${v==='1'?' selected':''}>অনুমতি আছে</option><option value="0"${v==='0'?' selected':''}>বন্ধ</option></select></div>`}).join('');
+ return`<div class="fld"><h3>🌐 সবার জন্য ডিফল্ট</h3><p>যার আলাদা অনুমতি দেওয়া নেই, সে এটাই মানবে। অ্যাডমিনদের কিছুই আটকায় না।</p>${defs}<div class="row" style="margin-top:10px"><select id="pdbulk" class="dd"><option value="">সবগুলো একসাথে…</option><option value="1">সব অনুমতি দাও</option><option value="0">সব বন্ধ করো</option></select><button class="btn" data-adm="pdsave">ডিফল্ট সেভ করো</button></div></div>
+ <div class="fld"><h3>👤 আলাদা ইউজার</h3><p>একজনের জন্য আলাদা করে অনুমতি দাও বা আটকাও।</p><select id="pusr" class="dd" style="width:100%"><option value="">ইউজার বাছো…</option>${us.map(u=>`<option value="${q(u.id)}"${u.id==PUID?' selected':''}>${q(u.name||u.email)} — ${q(u.email)}</option>`).join('')}</select>${PUID?(PU?`<div style="margin-top:10px">${ov}</div><div class="row" style="margin-top:10px"><select id="pubulk" class="dd"><option value="">সবগুলো একসাথে…</option><option value="1">সব অনুমতি দাও</option><option value="0">সব বন্ধ করো</option><option value="x">সব ডিফল্টে ফেরাও</option></select><button class="btn" data-adm="pusave">এই ইউজারের জন্য সেভ করো</button></div>`:'<p style="margin-top:10px">লোড হচ্ছে…</p>'):''}</div>
+ <div class="fld"><h3>♻️ সবার আলাদা অনুমতি মুছে ফেলো</h3><p>সবার ব্যক্তিগত বদল মুছে সবাইকে ডিফল্টে আনবে।</p><button class="btn" data-adm="pallreset">সবাইকে ডিফল্টে আনো</button></div>`}
+function setTab(){const c=CFG,act=c.nexp&&c.nexp>now(),dw=c.dweekend&&c.dweekend.length?c.dweekend:[5];
+ return`<div class="fld"><h3>📢 নোটিশ (শুধু ড্যাশবোর্ডে)</h3><p>ছোট হলে এক লাইনে দেখাবে, বড় হলে নিউজ বারের মতো স্ক্রল করবে — ট্যাপ করলে পুরোটা খুলে যাবে।</p><textarea id="anotice" rows="3" placeholder="নোটিশ লেখো (খালি রাখলে কিছু দেখাবে না)">${q(c.notice)}</textarea>
+ <div class="row" style="margin-top:10px"><label>কতদিন দেখাবে<br><select id="anexp" class="dd">${act?'<option value="-1">আগের মেয়াদই থাকুক</option>':''}<option value="0">যতক্ষণ না মুছি</option>${[1,3,7,14,30].map(d=>`<option value="${d}">${bn(d)} দিন</option>`).join('')}</select></label><label>কীভাবে দেখাবে<br><select id="anmode" class="dd"><option value="always"${c.nmode!='once'?' selected':''}>চালু থাকা পর্যন্ত প্রতিবার</option><option value="once"${c.nmode=='once'?' selected':''}>প্রত্যেককে একবার</option></select></label></div>
+ <p style="margin-top:8px">এখন: ${c.notice?(act?'চালু, শেষ হবে '+day(c.nexp):(c.nexp?'মেয়াদ শেষ':'চালু, মেয়াদ নেই')):'কোনো নোটিশ নেই'}${c.nmode=='once'?' · একবার-মোড':''}</p>
+ <label style="font-size:13px"><input type="checkbox" id="anrenew"> সবাইকে আবার নতুন করে দেখাও</label>
+ <div class="row" style="margin-top:8px"><button class="btn" data-adm="savenotice">নোটিশ সেভ করো</button><button class="btn" data-adm="clrnotice">নোটিশ মুছে দাও</button></div></div>
+ <div class="fld"><h3>🆕 নতুন ইউজারের ডিফল্ট</h3><p>শুধু যারা নতুন যোগ দেবে তাদের জন্য। যারা আগে থেকে আছে তাদের সেটিং বদলাবে না।</p><label>শুরুর তারিখ<br><input type="date" id="astart" value="${q(c.start)}"></label><p style="margin:12px 0 4px">সাপ্তাহিক ছুটি</p><div class="row">${WD.map((n,i)=>`<label style="font-size:14px"><input type="checkbox" class="adw" value="${i}"${dw.includes(i)?' checked':''}> ${n}</label>`).join('')}</div><p style="margin-top:12px"><label><input type="checkbox" id="asign"${c.signups!==false?' checked':''}> নতুন রেজিস্ট্রেশন চালু</label></p><button class="btn" data-adm="savedef">ডিফল্ট সেভ করো</button></div>
+ <div class="fld"><h3>💾 সব সেটিংস ব্যাকআপ</h3><p>নোটিশ, ডিফল্ট ও সবার অনুমতি একটা ফাইলে নামাও; পরে আবার ফিরিয়ে আনা যাবে।</p><div class="row"><button class="btn" data-adm="cfgdl">ব্যাকআপ নামাও (JSON)</button><label class="btn" style="cursor:pointer">রিস্টোর করো<input type="file" id="cfgfile" accept=".json" hidden></label></div></div>`}
 
 /* ---- CSV ---- */
 const HEAD=['cycle','bangla','bangla_pages','grammar','grammar_pages','literature','literature_pages','bangladesh','bangladesh_pages','international','international_pages'];
@@ -107,7 +172,7 @@ async function publish(text,seq){const by=ME.email,cur=SYL||DEF_SYL,b=db.batch()
  useSyllabus({text,seq,at,by});build();SEL=null;DRAFT=null;toast('✅ সিলেবাস publish হয়েছে');await again()}
 
 const ACT={
- logout:out,reload:again,tab:k=>{TAB=k;redraw()},
+ logout:out,reload:again,tab:k=>{TAB=k;if(k=='perm')PD=null;redraw()},
  view:id=>{if(!ROWS.some(r=>r.id==id)&&id!=ME.uid)return toast('এই ইউজারের board data নেই');PROF=id;PF='all';PFN=12;V='lb';render()},
  block:async id=>{if(!confirm('ইউজারকে block করবে?'))return;const b=db.batch();b.set(doc('blocked',id),{at:now()});b.delete(doc('board',id));await b.commit();again()},
  unblock:async id=>{await doc('blocked',id).delete();const p=(await doc('progress',id).get()).data();if(p)await doc('board',id).set({n:p.state.name||'User',done:p.state.done||{},log:p.state.log||{},at:now()});again()},
@@ -122,9 +187,22 @@ const ACT={
   if(bad.length||miss.length)return toast('⚠️ ক্রম ঠিক করো — '+(bad.length?'অচেনা: '+bad.join(','):'বাদ পড়েছে: '+miss.join(',')));
   if(confirm('সব ইউজারের routine বদলে যাবে। Publish করবে?'))await publish(DRAFT.text,seq.join(' '))},
  restore:async id=>{const h=HIST.find(x=>x.id==id);if(h&&confirm('এই ভার্সন ফিরিয়ে আনবে?'))await publish(h.text,h.seq)},
- savecfg:async()=>{const c={notice:$('#anotice').value.trim().slice(0,500),start:$('#astart').value||CFG.start,signups:$('#asign').checked};await doc('config','app').set(c);Object.assign(CFG,c);toast('✅ সেভ হয়েছে')}};
+ savenotice:async()=>{const txt=$('#anotice').value.trim().slice(0,600),dv=+$('#anexp').value,c={notice:txt,nmode:$('#anmode').value,nid:(txt!=(CFG.notice||'')||$('#anrenew').checked||!CFG.nid)?now():CFG.nid};if(dv>=0)c.nexp=dv?now()+dv*864e5:0;await doc('config','app').set(c,{merge:true});Object.assign(CFG,c);toast('✅ নোটিশ সেভ হয়েছে');redraw()},
+ clrnotice:async()=>{if(!confirm('নোটিশ মুছে দেবে?'))return;const c={notice:'',nexp:0,nid:now()};await doc('config','app').set(c,{merge:true});Object.assign(CFG,c);toast('নোটিশ মুছে গেছে');redraw()},
+ savedef:async()=>{const c={start:$('#astart').value||CFG.start,signups:$('#asign').checked,dweekend:[...document.querySelectorAll('.adw:checked')].map(x=>+x.value)};if(c.dweekend.length>6)return toast('⚠️ ৬টির বেশি ছুটি হয় না');await doc('config','app').set(c,{merge:true});Object.assign(CFG,c);toast('✅ সেভ হয়েছে')},
+ pdsave:async()=>{await doc('config','app').set({perm:PD},{merge:true});CFG.perm={...PD};toast('✅ ডিফল্ট অনুমতি সেভ হয়েছে')},
+ pusave:async()=>{if(!PUID)return;await doc('perms',PUID).set(PU||{});toast('✅ সেভ হয়েছে');if(PUID==ME.uid){PERM_ME={...PU};applyPerms()}},
+ pallreset:async()=>{if(!confirm('সবার আলাদা অনুমতি মুছে যাবে। নিশ্চিত?'))return;const sn=await db.collection('perms').get();for(let i=0;i<sn.docs.length;i+=400){const b=db.batch();sn.docs.slice(i,i+400).forEach(d=>b.delete(d.ref));await b.commit()}PU={};toast('✅ সবাই এখন ডিফল্টে');redraw()},
+ perm:id=>{TAB='perm';PD=null;loadPerm(id)},
+ cfgdl:async()=>{const ps=await db.collection('perms').get();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:CFG,perms:Object.fromEntries(ps.docs.map(d=>[d.id,d.data()])),at:now()},null,1)],{type:'application/json'}));a.download='bcs-settings-backup.json';a.click()}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-adm]');if(!b)return;const[a,id]=b.dataset.adm.split('|');Promise.resolve(ACT[a](id)).catch(x=>toast('⚠️ '+(x.code||x.message)))});
 document.addEventListener('input',e=>{if(e.target.id=='afind'){FIND=e.target.value;$('#alist').innerHTML=userList()}});
 document.addEventListener('change',async e=>{if(e.target.id!='sylfile'||!e.target.files[0])return;DRAFT=parseSyllabus(await e.target.files[0].text());e.target.blur();redraw()});
+document.addEventListener('change',async e=>{const t=e.target;
+ if(t.dataset&&t.dataset.perm){const[w,k]=t.dataset.perm.split('|');if(w=='d')PD[k]=t.value=='1';else{PU=PU||{};if(t.value==='')delete PU[k];else PU[k]=t.value=='1'}return}
+ if(t.id=='pusr'){if(t.value)loadPerm(t.value);else{PUID='';PU=null;redraw()}return}
+ if(t.id=='pdbulk'&&t.value){PERMS.forEach(([k])=>PD[k]=t.value=='1');redraw();return}
+ if(t.id=='pubulk'&&t.value){PU=PU||{};PERMS.forEach(([k])=>{if(t.value=='x')delete PU[k];else PU[k]=t.value=='1'});redraw();return}
+ if(t.id=='cfgfile'&&t.files[0]){try{const o=JSON.parse(await t.files[0].text());if(!o.app||typeof o.app!='object')throw 0;if(!confirm('ব্যাকআপ থেকে সেটিংস ফিরিয়ে আনবে?'))return;const b=db.batch();b.set(doc('config','app'),o.app);Object.entries(o.perms||{}).forEach(([id,v])=>b.set(doc('perms',id),v));await b.commit();Object.assign(CFG,o.app);toast('✅ ফিরিয়ে আনা হয়েছে');redraw()}catch(x){toast('⚠️ ফাইলটা ঠিক নেই')}}});
 window._syl=parseSyllabus;
 })();

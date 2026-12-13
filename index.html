@@ -128,7 +128,7 @@ body.mo .side{transform:none}
 .nset{text-align:center;padding:28px 18px}.nset .big{font-size:44px}.nset .btn{margin-top:10px}
 .shm{border-radius:16px;background:linear-gradient(90deg,var(--chip) 25%,var(--line) 50%,var(--chip) 75%);background-size:200% 100%;animation:shm 1.3s linear infinite;margin-bottom:12px}.shm.big{height:210px}.shm.row{height:88px}@keyframes shm{to{background-position:-200% 0}}
 .nstep{margin:0 0 12px}.ss{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:6px}.ss .on{color:var(--ac);font-weight:700}.ss .ok{color:var(--good);font-weight:600}
-.pb{height:5px;border-radius:9px;background:var(--chip);overflow:hidden}.pb i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--ac),var(--ac2));transition:width .6s ease}
+
 .nft{display:flex;align-items:center;justify-content:space-between;gap:10px}.orig{display:inline-block;margin-top:10px;font-size:13px;font-weight:600;color:var(--ac);text-decoration:none}.orig small{color:var(--muted);font-weight:400}.orig.s{margin-top:8px;font-size:12px;font-weight:500;color:var(--muted);max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nai{border:0;background:var(--ac);color:#fff;border-radius:99px;padding:4px 12px;font:600 12.5px inherit;font-family:inherit;cursor:pointer;margin-left:4px}
 .nsrc span{font-size:12px;padding:4px 10px;border-radius:99px;background:var(--chip);color:var(--text)}
@@ -251,6 +251,27 @@ body.nrlock{overflow:hidden}
 .notice{background:var(--wbg);border-radius:14px;padding:12px 16px;margin-bottom:12px;white-space:pre-line}
 .au{display:flex;gap:12px;flex-wrap:wrap;align-items:center;border-top:1px dashed var(--line);padding:12px 0}.au img,.acc img{width:40px;height:40px;border-radius:50%}.au .nm{flex:1;min-width:160px;line-height:1.4}.au .row{gap:6px}.au .btn{padding:5px 10px;font-size:12px}
 .adm textarea,.adm input[type=search]{width:100%;font:inherit;padding:10px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--text)}
+
+/* ===== আপগ্রেড ===== */
+.pgs{margin:12px 0 10px;row-gap:6px}.pb{min-height:28px;line-height:1.2;box-sizing:border-box}.ft{align-items:center;gap:8px}
+.nbar{display:flex;align-items:flex-start;gap:10px;background:var(--wbg);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:0 0 14px;cursor:pointer;overflow:hidden;font-size:14px;line-height:1.55}
+.nbar .ni{flex:none}
+.nbar .nm{flex:1;min-width:0;overflow:hidden;white-space:nowrap;mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent)}
+.nbar .nm span{display:inline-block;white-space:nowrap}
+.nbar .nm span.mq{padding-left:100%;animation:nbq var(--nd,14s) linear infinite}
+.nbar:hover .nm span.mq{animation-play-state:paused}
+.nbar.open .nm{white-space:normal;mask-image:none;overflow:visible}
+.nbar.open .nm span{display:block;white-space:pre-line;padding:0;animation:none}
+.nbar .nx,.nbar .ncv{flex:none;border:0;background:none;color:var(--muted);font:700 15px inherit;font-family:inherit;cursor:pointer;padding:0 2px}
+.nbar.open .ncv{transform:rotate(180deg)}
+@keyframes nbq{to{transform:translateX(-100%)}}
+.lkb{font-size:11px;font-weight:600;color:var(--g,#b45309);background:var(--wbg);padding:2px 8px;border-radius:99px;margin-left:8px;vertical-align:middle;white-space:nowrap}
+button:disabled,input:disabled,select:disabled{opacity:.5;cursor:not-allowed}
+.fld.dz{border-color:rgba(225,29,72,.35)}.btn.dng{border-color:#e11d48;color:#e11d48}
+.khint{display:block;margin:6px 2px 0;font-size:11.5px;color:var(--muted)}.khint a{color:var(--ac);font-weight:600}
+.nrdt,.nrb .mo{white-space:pre-line}
+.prm{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px dashed var(--line);font-size:14px}
+.prm:first-of-type{border-top:0}
 </style></head><body>
 <button id="sb" title="মেনু" aria-label="মেনু"><i></i><i></i><i></i></button><div id="scr"></div><div id="bar"><b>📚 BCS ট্র্যাকার</b></div>
 <nav class="side"><div class="logo"><i>📚</i><div>BCS ট্র্যাকার<small>প্রিলি প্রস্তুতি</small></div></div>
@@ -304,6 +325,7 @@ const bn=n=>String(n).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d]),DAY=
 const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)},ad=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n),iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const fd=d=>d.toLocaleDateString('bn-BD',{day:'numeric',month:'short'}),wdn=d=>d.toLocaleDateString('bn-BD',{weekday:'short'}),T0=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate())};
 const WD=['রবি','সোম','মঙ্গল','বুধ','বৃহ','শুক্র','শনি'];
+const can=k=>window.can?window.can(k):true,deny=k=>{if(can(k))return 0;toast('🔒 অ্যাডমিন এটা আপাতত বন্ধ রেখেছে');return 1},lkb=k=>can(k)?'':'<span class="lkb">🔒 অ্যাডমিন বন্ধ রেখেছে</span>',gsv=()=>{sv('bcsGem',GM);window.keysSave&&keysSave(GM)};
 const pp=s=>{s=s||'';const[t,p]=s.split('~');return{t,p:p?p.split(',').flatMap(x=>{const[a,b]=x.split('-').map(Number);return Array.from({length:(b||a)-a+1},(_,k)=>a+k)}):[]}};
 let L={},E=[];function setSyllabus(text,seq){D=text;SEQ=Array.isArray(seq)?seq:String(seq).trim().split(/\s+/);L={};D.trim().split('\n').forEach(r=>{const f=r.split('|');L[f[0]]={n:+f[0],it:BK.map((k,j)=>[k,pp(f[j+1])]).filter(x=>x[1].t)}});let last=[];E=SEQ.map((k,x)=>{const e={k,x,l:L[k]};if(k=='R')e.rv=last.slice(-4);else if(k!='M')last.push(k);return e})}
 const DEF_SYL={text:D,seq:SEQ.join(' ')};setSyllabus(D,SEQ);
@@ -437,15 +459,16 @@ async function gen(prompt,tok,js,gs){let od=[GM.m,...GM.ms.map(m=>m.n).filter(n=
  for(const m of od){if(GCD[m]>Date.now())continue;for(let t=0;t<2;t++){try{const x=await gcall(m,prompt,tok,js,gs);NMU=m;return x}catch(e){le=e;if(e.code==429){const w=e.wait||30;if(t==0&&w<=8){await sleep(w*1e3+300);continue}GCD[m]=Date.now()+Math.min(Math.max(w,20),3600)*1e3;break}if(e.code==404||e.code==503||(e.code==400&&!/API key/i.test(e.message))){GCD[m]=Date.now()+3e5;break}throw e}}}
  const e=new Error(le?le.message:'কোনো মডেল পাওয়া যায়নি');e.limit=1;throw e}
 const cdw=()=>Math.ceil(Math.min(Infinity,...Object.values(GCD).map(v=>(v-Date.now())/1e3).filter(v=>v>0)))||0,jp=t=>JSON.parse(t.replace(/```json|```/g,'').trim());
-async function enrich(key){const c=NC[key];if(!c)return;const hasG=!!GM.k,items=[...c.raw.bd,...c.raw.intl].filter(x=>!AI[x.id]||AI[x.id].tr);
+async function enrich(key){const c=NC[key];if(!c)return;const hasG=!!GM.k;let items=[...c.raw.bd,...c.raw.intl].filter(x=>!AI[x.id]||AI[x.id].tr);
+ if(items.length&&window.NSH){try{const got=await NSH.getMany(items.map(x=>x.id));let n=0;got.forEach(([id,d])=>{if(d&&d.h){AI[id]={h:d.h,c:d.c||'',cat:d.cat||'',q:d.q||'',bcs:d.bcs||'',lf:d.lf?1:0,imp:Math.min(3,+d.imp||0),sh:1,...(d.m?{m:d.m,why:d.why||''}:{})};n++}});if(n){sv('bcsAI',AI);items=items.filter(x=>!AI[x.id]||AI[x.id].tr)}}catch(e){}}
  if(!items.length){NBUSY=0;NST=null;if(V=='news')redraw();return}
  NLIM=0;NBUSY=key;NST={s:'ai',n:0,t:items.length};if(V=='news')redraw();
  if(!hasG){await trfb(items);NBUSY=0;NST=null;if(V=='news')redraw();return}
  for(let i=0;i<items.length;i+=5){const b=items.slice(i,i+5);
   try{let arr=jp(await gen(`তুমি অভিজ্ঞ বাংলাদেশি সংবাদ সম্পাদক। নিচের খবরগুলো বাংলায় গুছিয়ে দাও। নিয়ম: শুধু দেওয়া তথ্য ব্যবহার করবে, নিজে কিছু যোগ বা বানাবে না। ইংরেজি হলে স্বাভাবিক বাংলায় অনুবাদ করবে।
-JSON অ্যারে দাও, প্রতিটিতে: {"id":"একই id","h":"আকর্ষণীয় বাংলা শিরোনাম","c":"২ বাক্যে মূল খবর ও প্রেক্ষাপট","cat":"রাজনীতি/অর্থনীতি/খেলা/শিক্ষা/প্রযুক্তি/স্বাস্থ্য/পরিবেশ/আন্তর্জাতিক/অপরাধ ইত্যাদির একটি","q":"ছবির জন্য ইংরেজি Wikipedia সার্চ শব্দ","bcs":"BCS পরীক্ষায় প্রাসঙ্গিক হলে ১ লাইনে কেন, নইলে খালি"}
+JSON অ্যারে দাও, প্রতিটিতে: {"id":"একই id","h":"আকর্ষণীয় বাংলা শিরোনাম","c":"২ বাক্যে মূল খবর ও প্রেক্ষাপট","cat":"রাজনীতি/অর্থনীতি/খেলা/শিক্ষা/প্রযুক্তি/স্বাস্থ্য/পরিবেশ/আন্তর্জাতিক/অপরাধ ইত্যাদির একটি","q":"ছবির জন্য ইংরেজি Wikipedia সার্চ শব্দ","bcs":"BCS পরীক্ষায় প্রাসঙ্গিক হলে ১ লাইনে কেন, নইলে খালি","lf":"সেলিব্রিটি/বিনোদন/ফ্যাশন/লাইফস্টাইল/রেসিপি/ভাইরাল/ট্রিভিয়া হলে 1, নইলে 0","imp":"জাতীয় বা আন্তর্জাতিক গুরুত্ব ১ থেকে ৩ (সরকার, অর্থনীতি, আইন, শিক্ষা, স্বাস্থ্য, নিরাপত্তা, কূটনীতি, পরিবেশ হলে 3)"}
 খবর: `+JSON.stringify(b.map(x=>({id:x.id,title:x.t,snippet:x.s,src:x.src}))),3000,1));
-   if(!Array.isArray(arr))arr=arr.items||arr.news||[];arr.forEach(o=>{if(o&&o.id&&o.h)AI[o.id]={h:o.h,c:o.c||'',cat:o.cat||'',q:o.q||'',bcs:o.bcs||''}});Object.keys(AI).slice(0,-500).forEach(k=>delete AI[k]);sv('bcsAI',AI)}
+   if(!Array.isArray(arr))arr=arr.items||arr.news||[];arr.forEach(o=>{if(o&&o.id&&o.h){AI[o.id]={h:o.h,c:o.c||'',cat:o.cat||'',q:o.q||'',bcs:o.bcs||'',lf:+o.lf?1:0,imp:Math.min(3,+o.imp||0)};window.NSH&&NSH.put(o.id,AI[o.id])}});Object.keys(AI).slice(0,-500).forEach(k=>delete AI[k]);sv('bcsAI',AI)}
   catch(e){if(e.limit||e.code==401||e.code==403){NLIM=e.limit?'limit':'API key সমস্যা — Settings দেখো';break}}
   NST.n=Math.min(items.length,i+5);if(V=='news')redraw();await sleep(900)}
  if(NLIM)await trfb(items.filter(x=>!AI[x.id]));
@@ -461,9 +484,30 @@ async function loadNews(force){const[a,b]=nrange(),key=nkey(a,b);if(NBUSY)return
 /* "আরও জানুন" চাপলে তবেই ওই একটি খবরের বিস্তারিত (কোটা বাঁচে) */
 const orig=x=>`<a class="orig" href="${qa(x.u)}" target="_blank" rel="noopener">মূল খবর পড়ো ↗ <small>${esc(x.src)}</small></a>`,
 exh=x=>(x.m?`<p class="mo">${esc(x.m)}</p>`:x.s&&x.s!=x.c?`<p class="mo">${esc(x.s)}</p>`:'')+(x.why?`<div class="why">💡 ${esc(x.why)}</div>`:'')+(String(x.bcs||'').trim()?`<div class="bcs">🎯 <b>BCS:</b> ${esc(x.bcs)}</div>`:'')+orig(x);
-async function ndet(id,el){const x=NIT[id];if(!x||x.m)return;const box=el.querySelector('.ex>div');if(!GM.k){box.innerHTML=exh(x);return}box.innerHTML='<p class="mo">🧠 বিস্তারিত তৈরি হচ্ছে…</p>'+orig(x);
- try{const o=jp(await gen(`শিরোনাম: ${x.h}\nসংক্ষেপ: ${x.s||x.c||''}\nসূত্র: ${x.src}\nএই তথ্যের ভিত্তিতে বাংলায় ব্যাখ্যা দাও: "m" = ৫-৬ বাক্যে বিস্তারিত ও সাধারণ পটভূমি (যা নিশ্চিত নয় তা স্পষ্ট বলবে, নতুন তথ্য বানাবে না), "why" = কেন গুরুত্বপূর্ণ (১ বাক্য)। শুধু JSON: {"m":"","why":""}`,1200,1));
-  AI[id]={...(AI[id]||{h:x.h,c:x.c,cat:x.cat||'',q:x.q||'',bcs:x.bcs||''}),m:o.m,why:o.why};sv('bcsAI',AI);Object.assign(x,AI[id]);box.innerHTML=exh(x)}
+/* খবরের অতিরিক্ত তথ্য: শিরোনামের ব্যাখ্যা নয় — পটভূমি, সময়, স্থান, জড়িত পক্ষ; Google Search দিয়ে */
+async function nxinfo(x){
+ const p=`তুমি একজন গবেষক-সাংবাদিক। নিচের খবরটি নিয়ে Google Search করে অতিরিক্ত তথ্য খুঁজে বাংলায় দাও।
+শিরোনাম: ${x.h}
+সংক্ষেপ: ${x.s||x.c||''}
+সূত্র: ${x.src||''}${x.d?'\nতারিখ: '+x.d:''}
+কঠোর নিয়ম: শিরোনাম বা সংক্ষেপ আবার ব্যাখ্যা বা পুনরাবৃত্তি করবে না — পাঠক ওটা আগেই পড়েছে। শুধু নতুন, যাচাইযোগ্য তথ্য দেবে; নিশ্চিত না হলে ওই লাইন বাদ দেবে, কিছু বানাবে না।
+ঠিক এই লেবেলগুলো দিয়ে, প্রতিটি আলাদা লাইনে (মার্কডাউন ছাড়া):
+পটভূমি: (ঘটনার আগের প্রেক্ষাপট, কীভাবে এ পর্যন্ত এলো)
+সময়-স্থান: (ঘটনার সঠিক সময় ও স্থান, জানা থাকলে)
+জড়িত: (মূল ব্যক্তি/প্রতিষ্ঠান/দেশ ও তাদের ভূমিকা)
+এরপর: (সম্ভাব্য পরবর্তী ধাপ বা সংশ্লিষ্ট সাম্প্রতিক ঘটনা)
+গুরুত্ব: (১ বাক্যে কেন জানা দরকার)
+BCS: (BCS পরীক্ষার কোন টপিকের সাথে মেলে — মিল না থাকলে খালি রাখো)
+WIKI: (মূল ব্যক্তি/স্থান/ঘটনার ইংরেজি Wikipedia সার্চ শব্দ, ২-৪ শব্দ)`;
+ let t;
+ try{const r=await gen(p,1400,0,1);t=String(r.text||'')}catch(e){if(e.limit)throw e;t=String(await gen(p,1400,0))}
+ const g=l=>{const m=t.match(new RegExp('(?:^|\\n)\\s*[*#-]*\\s*'+l+'\\s*[:：]\\s*([^\\n]*)'));return m?m[1].replace(/\*\*/g,'').trim():''},row=(i,l)=>l&&!/^(না|নেই|-|—|খালি)$/.test(l)?i+' '+l:'';
+ const m=[row('🕰️',g('পটভূমি')),row('📍',g('সময়-স্থান')),row('👥',g('জড়িত')),row('➡️',g('এরপর'))].filter(Boolean).join('\n');
+ const o={m:m||t.replace(/\*\*/g,'').trim().slice(0,1200),why:g('গুরুত্ব'),bcs:g('BCS'),q:g('WIKI')};
+ if(/^(না|নেই|-|—|খালি)$/.test(o.bcs))o.bcs='';
+ return o}
+async function ndet(id,el){const x=NIT[id];if(!x||x.m)return;const box=el.querySelector('.ex>div');if(!GM.k){box.innerHTML=exh(x);return}box.innerHTML='<p class="mo">🧠 অতিরিক্ত তথ্য খোঁজা হচ্ছে…</p>'+orig(x);
+ try{const o=await nxinfo(x);AI[id]={...(AI[id]||{h:x.h,c:x.c,cat:x.cat||'',q:x.q||'',bcs:x.bcs||''}),m:o.m,why:o.why,q:o.q||(AI[id]||{}).q||'',bcs:o.bcs||x.bcs||''};sv('bcsAI',AI);window.NSH&&NSH.put(id,AI[id]);Object.assign(x,AI[id]);box.innerHTML=exh(x)}
  catch(e){box.innerHTML=`<p class="mo">⚠️ ${e.limit?'Gemini-র সীমা চলছে — একটু পরে আবার "আরও জানুন" চাপো।':'বিস্তারিত তৈরি হয়নি।'}</p>`+orig(x)}}
 
 /* ===== ছবি: শুধু হাই-রেজোলিউশন। কম রেজোলিউশন হলে বাদ, না পেলে সুন্দর আর্ট ===== */
@@ -489,6 +533,7 @@ const crl=r=>r?(r.k=='own'?'📷 খবরের নিজস্ব ছবি':'
 function setim(box,r){if(!r||!box)return;const d=document.createElement('div');d.className='nwim';d.style.backgroundImage=`url("${r.u}")`;box.querySelector('.nwart').after(d);requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add('in')));const sc=box.querySelector('.nrscn');sc&&sc.remove();const cr=box.querySelector('.nrcr');if(cr)cr.textContent=crl(r)}
 function hyd(){document.querySelectorAll('.nwf[data-id]:not([data-h])').forEach(el=>{el.dataset.h=1;const x=NIT[el.dataset.id];x&&rimg(x).then(r=>{if(r&&el.isConnected)setim(el,r)})})}
 const nm=x=>{const a=AI[x.id]||{};return{...x,...a,h:a.h||x.t,c:a.c||x.s,ai:!!a.h}};
+const LFR=/(ফ্যাশন|সেলিব্রিটি|লাইফস্টাইল|বিনোদন|রেসিপি|রাশিফল|ভাইরাল|fashion|celebrity|lifestyle|recipe|horoscope|viral|red carpet|bollywood|hollywood|k-pop)/i,nlf=x=>!x.lf&&!LFR.test(String(x.h||'')+' '+String(x.cat||'')),nimp=(p,q)=>(q.imp||0)-(p.imp||0);
 const nart=x=>`<div class="nwart"><span>${ci(x.cat)}</span></div>`,nhue=x=>hash(String(x.cat||x.src||x.h))%360;
 /* ===== লোডার: খবর আসার সময় বোরিং নয় ===== */
 const GK=['বাংলাদেশের জাতীয় ফুল শাপলা, জাতীয় ফল কাঁঠাল, জাতীয় পাখি দোয়েল ও জাতীয় মাছ ইলিশ।','সুন্দরবন বিশ্বের সবচেয়ে বড় ম্যানগ্রোভ বন; ১৯৯৭ সালে ইউনেস্কো একে বিশ্ব ঐতিহ্যের স্বীকৃতি দেয়।','বাংলাদেশের জাতীয় সংসদে মোট আসন ৩৫০টি — ৩০০টি সরাসরি নির্বাচিত ও ৫০টি সংরক্ষিত নারী আসন।','১৯৭২ সালের ১৬ ডিসেম্বর বাংলাদেশের সংবিধান কার্যকর হয়।','মূল সংবিধানে ১১টি ভাগ ও ১৫৩টি অনুচ্ছেদ ছিল।','কক্সবাজার সমুদ্র সৈকত বিশ্বের দীর্ঘতম অবিচ্ছিন্ন প্রাকৃতিক সমুদ্র সৈকতগুলোর একটি — প্রায় ১২০ কিলোমিটার।','১৯৯৯ সালে ইউনেস্কো ২১ ফেব্রুয়ারিকে আন্তর্জাতিক মাতৃভাষা দিবস ঘোষণা করে।','২০১৭ সালে ইউনেস্কো বঙ্গবন্ধুর ৭ই মার্চের ভাষণকে বিশ্বদলিল ঐতিহ্য (Documentary Heritage) হিসেবে স্বীকৃতি দেয়।','বাংলাদেশ জাতিসংঘের সদস্যপদ পায় ১৯৭৪ সালের ১৭ সেপ্টেম্বর।','পদ্মা সেতু যান চলাচলের জন্য উন্মুক্ত হয় ২০২২ সালের ২৫ জুন।','বাংলাদেশের জাতীয় পশু রয়েল বেঙ্গল টাইগার, জাতীয় বৃক্ষ আমগাছ।','বাংলাদেশের মুক্তিযুদ্ধে বিজয় অর্জিত হয় ১৯৭১ সালের ১৬ ডিসেম্বর।'];
@@ -527,15 +572,15 @@ function nv(){const[a,b]=nrange(),key=nkey(a,b),c=NC[key],er=NERR[key],tdy=iso(b
  setTimeout(hyd,0);
  if(!c)return head+ctl+(er?`<div class="rise"><div class="box nset"><div class="big">😕</div><h2>খবর আনা যায়নি</h2><p class="mu" style="white-space:pre-line;text-align:left;max-width:460px;margin:10px auto">${esc(er)}</p><button class="btn" data-nref="1">↻ আবার চেষ্টা করো</button></div></div>`:nwload());
  NIT={};NNAV=[];const all=[...c.raw.bd,...c.raw.intl],pend=all.filter(x=>!AI[x.id]).length,w=cdw(),
- fl=`<div class="fl rise"><button class="fc${NT=='all'?' on':''}" data-nt="all">সব</button><button class="fc${NT=='bd'?' on':''}" data-nt="bd">🇧🇩 দেশ</button><button class="fc${NT=='intl'?' on':''}" data-nt="intl">🌍 বিশ্ব</button><button class="fc${NB?' on':''}" data-nb="1">🎯 শুধু BCS</button><button class="fc${NT=='sv'?' on':''}" data-nt="sv">⭐ সেভ (${bn(Object.keys(NSV).length)})</button></div>`,
+ fl=`<div class="fl rise"><button class="fc${NT=='all'?' on':''}" data-nt="all">সব</button><button class="fc${NT=='bd'?' on':''}" data-nt="bd">🇧🇩 দেশ</button><button class="fc${NT=='intl'?' on':''}" data-nt="intl">🌍 বিশ্ব</button><button class="fc${NB?' on':''}" data-nb="1">🎯 শুধু BCS</button><button class="fc${NT=='sv'?' on':''}" data-nt="sv">⭐ গুরুত্বপূর্ণ (${bn(Object.keys(NSV).length)})</button></div>`,
  upd=new Date(c.t).toLocaleTimeString('bn-BD',{hour:'numeric',minute:'2-digit'}),
- bdA=c.raw.bd.map(nm).filter(x=>!NB||String(x.bcs||'').trim()),inA=c.raw.intl.map(nm).filter(x=>!NB||String(x.bcs||'').trim()),
+ bdA=c.raw.bd.map(nm).filter(nlf).filter(x=>!NB||String(x.bcs||'').trim()).sort(nimp),inA=c.raw.intl.map(nm).filter(nlf).filter(x=>!NB||String(x.bcs||'').trim()).sort(nimp),
  nb=all.filter(x=>String((AI[x.id]||{}).bcs||'').trim()).length,
  tk=[...bdA,...inA].slice(0,10).map(x=>esc(x.h)).join('<i>◆</i>'),
  ticker=tk?`<div class="nwtk rise"><b>● লাইভ</b><div><span>${tk}<i>◆</i>${tk}<i>◆</i></span><span>${tk}<i>◆</i>${tk}<i>◆</i></span></div></div>`:'',
  stats=`<div class="nwst rise"><span>📰 ${bn(all.length)}টি খবর</span><span>🎯 ${bn(nb)}টি BCS-প্রাসঙ্গিক</span><span>🧭 ${bn(new Set(all.map(x=>x.src)).size)}টি সূত্র</span><span>🕒 ${upd}</span></div>`;
  let body='';
- if(NT=='sv')body=nglance('⭐ সংরক্ষিত খবর',Object.values(NSV).sort((p,q)=>q.sv-p.sv));
+ if(NT=='sv')body=nglance('⭐ গুরুত্বপূর্ণ খবর (সবার মার্ক করা)',Object.values(NSV).sort((p,q)=>q.sv-p.sv));
  else{const sb=NT!='intl'?bdA:[],si=NT!='bd'?inA:[],ft=[];if(sb[0])ft.push([sb[0],'🇧🇩 প্রধান খবর']);if(si[0])ft.push([si[0],'🌍 বিশ্বের শীর্ষ খবর']);
   ft.forEach(([x])=>NIT[x.id]=x);NNAV.push(...ft.map(([x])=>x.id));
   body=(ft.length?`<div class="nwfeat ${ft.length>1?'two':''} rise">${ft.map(([x,l],i)=>nfeat(x,i,l)).join('')}</div>`:'')
@@ -551,7 +596,7 @@ function nrd(){let e=$('#nrd');if(!e){e=document.createElement('div');e.id='nrd'
 function nopen(id){const x=NIT[id]||NSV[id];if(!x)return;NRX={...x};const e=nrd(),i=NNAV.indexOf(id),h=nhue(x);
  e.innerHTML=`<div class="nrs" role="dialog" aria-modal="true"><div class="nrh nwf" style="--h:${h};aspect-ratio:16/9;cursor:default;box-shadow:none;border-radius:26px 26px 0 0" data-rid="${x.id}">${nart(x)}<div class="nrscn"></div><div class="nrsh"></div><div class="nrtp"><div class="nwm" style="color:#fff;background:rgba(0,0,0,.4);padding:4px 10px;border-radius:99px;backdrop-filter:blur(6px)">${nmeta(x)}</div><button class="nrbt" data-nclose="1" aria-label="বন্ধ">✕</button></div><div class="nrcr">🔎 সম্পর্কিত ছবি খোঁজা হচ্ছে…</div></div>
  <div class="nrb"><h2>${esc(x.h)}</h2><p class="nrlead">${esc(x.c||'')}</p><div id="nrdet"><div class="nrsk"><i></i><i></i><i></i><i></i></div></div>
- <div class="nra"><a class="p" href="${qa(x.u)}" target="_blank" rel="noopener">মূল খবর পড়ো ↗</a><button data-nsv="${x.id}">${NSV[x.id]?'⭐ সেভড':'☆ সেভ'}</button><span class="sp"></span><small class="mu" style="margin:0">${esc(x.src||'')}</small></div></div>
+ <div class="nra"><a class="p" href="${qa(x.u)}" target="_blank" rel="noopener">মূল খবর পড়ো ↗</a><button data-nsv="${x.id}">${NSV[x.id]?'⭐ গুরুত্বপূর্ণ':'☆ গুরুত্বপূর্ণ করো'}</button><button data-nshare="${x.id}">📤 শেয়ার</button><span class="sp"></span><small class="mu" style="margin:0">${esc(x.src||'')}${NSV[x.id]&&NSV[x.id].bn?' · ⭐ '+esc(NSV[x.id].bn):''}</small></div></div>
  <div class="nrn"><button data-nnav="-1" ${i<=0?'disabled':''}>‹ আগের</button><span>${i>=0?bn(i+1)+' / '+bn(NNAV.length):''}</span><button data-nnav="1" ${i<0||i>=NNAV.length-1?'disabled':''}>পরের ›</button></div></div>`;
  e.classList.add('on');document.body.classList.add('nrlock');
  const box=e.querySelector('.nrh'),cur=x.id;
@@ -561,18 +606,19 @@ function nopen(id){const x=NIT[id]||NSV[id];if(!x)return;NRX={...x};const e=nrd(
 function nclose(){const e=$('#nrd');if(e){e.classList.remove('on')}document.body.classList.remove('nrlock');NRX=null}
 function nstep_(d){if(!NRX)return;const i=NNAV.indexOf(NRX.id)+d;if(i>=0&&i<NNAV.length){nopen(NNAV[i]);const s=$('#nrd .nrs');s&&(s.scrollTop=0)}}
 async function nwdet(x){const box=()=>NRX&&NRX.id==x.id&&$('#nrdet'),show=o=>{const d=box();if(!d)return;d.innerHTML=(o.m?`<div class="nrdt">${esc(o.m)}</div>`:'')+(o.why?`<div class="why">💡 ${esc(o.why)}</div>`:'')+(String(o.bcs||x.bcs||'').trim()?`<div class="bcs">🎯 <b>BCS:</b> ${esc(o.bcs||x.bcs)}</div>`:'')+(!o.m&&!o.why&&!String(x.bcs||'').trim()?'<div class="mu" style="margin-top:12px">'+(GM.k?'বিস্তারিত তৈরি হয়নি — মূল খবরে পুরো তথ্য আছে।':'💡 Gemini key দিলে এখানে বিস্তারিত ব্যাখ্যা ও BCS নোট আসবে।')+'</div>':'')};
- if(x.m){show(x);return}if(!GM.k){show({});return}
- try{const o=jp(await gen(`শিরোনাম: ${x.h}\nসংক্ষেপ: ${x.s||x.c||''}\nসূত্র: ${x.src}\nএই তথ্যের ভিত্তিতে বাংলায় ব্যাখ্যা দাও: "m" = ৪-৫ বাক্যে বিস্তারিত ও সাধারণ পটভূমি (যা নিশ্চিত নয় তা স্পষ্ট বলবে, নতুন তথ্য বানাবে না), "why" = কেন গুরুত্বপূর্ণ (১ বাক্য), "q" = এই খবরের মূল ব্যক্তি/স্থান/ঘটনার ইংরেজি Wikipedia সার্চ শব্দ (২-৪ শব্দ, সাধারণ শব্দ নয়)। শুধু JSON: {"m":"","why":"","q":""}`,1200,1));
-  AI[x.id]={...(AI[x.id]||{h:x.h,c:x.c,cat:x.cat||'',q:'',bcs:x.bcs||''}),m:o.m,why:o.why,q:o.q||(AI[x.id]||{}).q||''};sv('bcsAI',AI);Object.assign(x,AI[x.id]);if(NRX&&NRX.id==x.id)Object.assign(NRX,AI[x.id]);show(AI[x.id])}
+ if(x.m){show(x);return}
+ if(window.NSH){const sh=await NSH.get(x.id);if(sh&&sh.m){AI[x.id]={...(AI[x.id]||{h:x.h,c:x.c,cat:x.cat||''}),m:String(sh.m),why:String(sh.why||''),q:String(sh.q||(AI[x.id]||{}).q||''),bcs:String(sh.bcs||x.bcs||'')};sv('bcsAI',AI);Object.assign(x,AI[x.id]);if(NRX&&NRX.id==x.id)Object.assign(NRX,AI[x.id]);show(AI[x.id]);return}}
+ if(!GM.k){show({});return}
+ try{const o=await nxinfo(x);AI[x.id]={...(AI[x.id]||{h:x.h,c:x.c,cat:x.cat||'',q:'',bcs:x.bcs||''}),m:o.m,why:o.why,q:o.q||(AI[x.id]||{}).q||'',bcs:o.bcs||x.bcs||''};sv('bcsAI',AI);window.NSH&&NSH.put(x.id,AI[x.id]);Object.assign(x,AI[x.id]);if(NRX&&NRX.id==x.id)Object.assign(NRX,AI[x.id]);show(AI[x.id])}
  catch(e){const d=box();if(d)d.innerHTML=`<div class="mu" style="margin-top:12px">⚠️ ${e.limit?'Gemini-র সীমা চলছে — একটু পরে আবার খুলে দেখো।':'বিস্তারিত তৈরি হয়নি।'}</div>`}}
 
 /* সেটিংসে Gemini অংশ */
-const gset=()=>`<div class="fld"><h3>📰 নিউজ কর্নার — Gemini ও নিউজ API</h3><p>Google AI Studio থেকে API key নাও। key ও মডেল শুধু এই ব্রাউজারেই থাকে (Firebase/লিডারবোর্ডে যায় না)। খবর আসে RSS (প্রথম আলো, Daily Star, TBS, BBC, Al Jazeera…) ও GDELT থেকে; Gemini শুধু ছোট ব্যাচে বাংলা করে। কোনো মডেলের সীমা শেষ হলে নিজে পরের মডেলে চলে যায়।</p><div class="row" style="gap:8px"><input type="password" id="gk" value="${qa(GM.k)}" placeholder="Gemini API key (AIza…)" style="flex:1;min-width:0"><button class="btn" data-gload="1">মডেল লোড করো</button></div>${GM.ms.length?`<select id="gm" class="dd" style="margin-top:10px;width:100%">${GM.ms.map(m=>`<option value="${qa(m.n)}"${m.n==GM.m?' selected':''}>${esc(m.d)}</option>`).join('')}</select><p style="margin:8px 0 0">${bn(GM.ms.length)}টি মডেল পাওয়া গেছে। ফ্রি কোটার জন্য <b>flash-lite</b>/<b>flash</b> সবচেয়ে ভালো — Pro মডেলে ফ্রি কোটা প্রায়ই থাকে না।</p>`:'<p style="margin:8px 0 0">key দিয়ে "মডেল লোড করো" চাপলে মডেলের তালিকা আসবে।</p>'}<input type="password" id="gn" value="${qa(GM.gn||'')}" placeholder="GNews API key (ঐচ্ছিক — আরও সূত্র ও ছবি)" style="width:100%;margin-top:10px"></div>`;
+const gset=()=>`<div class="fld"><h3>📰 নিউজ কর্নার — Gemini ও নিউজ API${lkb('keys')}</h3><p>key গুলো তোমার অ্যাকাউন্টে নিরাপদে সেভ থাকে — শুধু তুমিই দেখতে পাও, অ্যাডমিন বা অন্য কেউ নয়, লিডারবোর্ডেও যায় না। নতুন ফোন বা ব্রাউজারে ঢুকলে আবার বসাতে হবে না। খবর আসে RSS (প্রথম আলো, Daily Star, TBS, BBC, Al Jazeera…) ও GDELT থেকে; Gemini বাংলায় গুছিয়ে দেয় আর প্রতিটি খবরের বাড়তি তথ্য খুঁজে আনে। কোনো মডেলের সীমা শেষ হলে নিজে পরের মডেলে চলে যায়।</p><div class="row" style="gap:8px"><input type="password" id="gk" value="${qa(GM.k)}" placeholder="Gemini API key (AIza…)" style="flex:1;min-width:0" ${can('keys')?'':'disabled'}><button class="btn" data-gload="1" ${can('keys')?'':'disabled'}>মডেল আনো</button></div><small class="khint">🔑 key নেই? <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">এখানে ক্লিক করে Gemini API key নাও ↗</a></small>${GM.ms.length?`<select id="gm" class="dd" style="margin-top:10px;width:100%">${GM.ms.map(m=>`<option value="${qa(m.n)}"${m.n==GM.m?' selected':''}>${esc(m.d)}</option>`).join('')}</select><p style="margin:8px 0 0">${bn(GM.ms.length)}টি মডেল পাওয়া গেছে। ফ্রি কোটার জন্য <b>flash-lite</b>/<b>flash</b> সবচেয়ে ভালো — Pro মডেলে ফ্রি কোটা প্রায়ই থাকে না।</p>`:'<p style="margin:8px 0 0">key বসিয়ে "মডেল আনো" চাপলে মডেলের তালিকা আসবে।</p>'}<input type="password" id="gn" value="${qa(GM.gn||'')}" placeholder="GNews API key (ঐচ্ছিক — আরও সূত্র ও ছবি)" style="width:100%;margin-top:10px" ${can('keys')?'':'disabled'}><small class="khint">🔑 GNews key লাগলে: <a href="https://gnews.io/register" target="_blank" rel="noopener">এখানে ক্লিক করে GNews API key নাও ↗</a></small></div>`;
 async function gmodels(){const k=(($('#gk')||{}).value||'').trim();if(!k)return toast('আগে API key বসাও');toast('⏳ মডেল লোড হচ্ছে…');
  try{let ms=[],tok='';do{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100'+(tok?'&pageToken='+tok:''),{headers:{'x-goog-api-key':k}}),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error&&j.error.message||'HTTP '+r.status);ms=ms.concat(j.models||[]);tok=j.nextPageToken||''}while(tok);
   ms=ms.filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')&&/gemini/i.test(m.name)&&!/embed|tts|image|live|aqa|robotics|computer|audio|vision/i.test(m.name)).map(m=>({n:m.name,d:m.displayName||m.name.replace('models/',''),l:m.outputTokenLimit||8192}));
   if(!ms.length)throw new Error('কোনো উপযুক্ত মডেল পাওয়া যায়নি');
-  ms.sort((x,y)=>msc(y.n)-msc(x.n));const kp=ms.find(m=>m.n==GM.m)||ms[0];GM={...GM,k,m:kp.n,l:kp.l,ms};sv('bcsGem',GM);NERR={};GCD={};redraw();toast('✅ '+bn(ms.length)+'টি মডেল পাওয়া গেছে — একটি বেছে নাও')}
+  ms.sort((x,y)=>msc(y.n)-msc(x.n));const kp=ms.find(m=>m.n==GM.m)||ms[0];GM={...GM,k,m:kp.n,l:kp.l,ms};gsv();NERR={};GCD={};redraw();toast('✅ '+bn(ms.length)+'টি মডেল পাওয়া গেছে — একটি বেছে নাও')}
  catch(e){toast('⚠️ '+String(e.message).slice(0,90))}}
 /* ---- ড্যাশবোর্ড ---- */
 function dash(){const t=T0(),ci=cw(),pre=ci<0,w=pre?W[0]:W[ci],sm=summary(),wp=wfr(w),dl=Math.round((w.exam-t)/DAY),h=new Date().getHours();
@@ -587,7 +633,7 @@ function dash(){const t=T0(),ci=cw(),pre=ci<0,w=pre?W[0]:W[ci],sm=summary(),wp=w
   return`<div class="wi${EXP.has(x.key)?' open':''}" style="--c:var(${c[1]})"><div class="wi-h" data-x="${x.key}"><span class="sq">${c[2]}</span><div class="wi-t">${esc(x.it.t)}</div><div class="wi-r"><span class="pill ${dn?'ok':'no'}">${dn?'✓ Completed':'বাকি'}</span><button class="gt" data-gt="${x.key}|${iso(x.day)}" title="${fd(x.day)}-এর পড়া উপরে দেখো">${wdn(x.day)} ↑</button></div></div><div class="mb"><i style="width:${f*100}%"></i></div><div class="wi-d"><div><b>${c[0]}</b>${x.n?' · Cycle '+bn(x.n):''} · ${fd(x.day)}, ${wdn(x.day)}</div>${tot?`<div>পড়া হয়েছে: <b>${bn(tot-left.length)}/${bn(tot)}</b> পৃষ্ঠা${left.length?` · বাকি পৃষ্ঠা: <b>${rng(left)}</b>`:''}</div>`:`<div>অবস্থা: <b>${dn?'Completed':'এখনো বাকি'}</b></div>`}</div></div>`}).join('');
  const C=2*Math.PI*40;
  return`<section class="hero rise"><div><small>${gr.replace(/ (\S+)$/,' <b>$1</b>')}</small><h1>${S.name?esc(S.name)+', ':''}${pre?'শুরুর অপেক্ষায় আছি':'আজও এক ধাপ এগোই'}</h1><div class="chips">${pre?`<span>শুরু ${fd(w.st)} · ${bn(Math.round((w.st-t)/DAY))} দিন পর</span>`:`<span>সপ্তাহ ${bn(w.x+1)}/${bn(W.length)}</span><span>${w.title}</span><span>${dl>0?bn(dl)+' দিন পর '+(w.l?'পরীক্ষা':'টেস্ট'):dl==0?'আজ পরীক্ষার দিন 📝':'এই সপ্তাহ শেষ'}</span>`}</div></div>
- <div class="ring"><svg width="104" height="104" viewBox="0 0 104 104"><circle class="t" cx="52" cy="52" r="40"/><circle class="p" cx="52" cy="52" r="40" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-wp)}"/></svg><b>${bn(Math.round(wp*100))}%</b></div></section>
+ <div class="ring"><svg width="104" height="104" viewBox="0 0 104 104"><circle class="t" cx="52" cy="52" r="40"/><circle class="p" cx="52" cy="52" r="40" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-wp)}"/></svg><b>${bn(Math.round(wp*100))}%</b></div></section>${window.noticeBar?noticeBar():''}
  <div class="tiles rise"><div class="tile"><em>🎯</em><b>${bn(sm.pct)}%</b><span>মোট অগ্রগতি</span></div><div class="tile"><em>🏁</em><b>${bn(sm.lessons)}/${bn(W.filter(x=>x.l).length)}</b><span>সাইকেল শেষ</span></div><div class="tile"><em>📄</em><b>${bn(sm.pages)}</b><span>পৃষ্ঠা পড়া হয়েছে</span></div></div>
  <div class="rise"><div class="sec"><h2>এই সপ্তাহ</h2><span>${fd(w.st)} – ${fd(w.en)}</span></div><div class="strip">${strip}</div>
  <div class="sec" id="dayh"><h2>${iso(t)==SEL?'আজকের পড়া':fd(sd)+'-এর পড়া'}</h2><span>${bn(stk.length)}টি</span></div>${dh}</div>
@@ -597,26 +643,26 @@ function dash(){const t=T0(),ci=cw(),pre=ci<0,w=pre?W[0]:W[ci],sm=summary(),wp=w
 function weekBody(w){return[...Array(7)].map((_,i)=>{const d=ad(w.st,i),k=iso(d),tk=w.tasks.filter(x=>iso(x.day)==k),we=S.weekend.includes(d.getDay()),ex=iso(w.exam)==k;return`<div class="dr"><div class="dl"><b>${bn(d.getDate())}</b><small>${wdn(d)}</small></div><div class="dc">${we?'<div class="empty">🌿 ছুটির দিন</div>':''}${ex&&w.l?`<div class="empty ex">📝 Cycle ${bn(w.k)}-এর পরীক্ষা</div>`:''}${tk.map(card).join('')}${!tk.length&&!we&&!ex?'<div class="empty">—</div>':''}</div></div>`}).join('')}
 function list(){const ci=cw();return`<div class="rise"><h1>রুটিন</h1><p class="mu">${bn(W.length)} সপ্তাহের পরিকল্পনা। শুরুর তারিখ বা ছুটি বদলালে পুরো রুটিন নতুন করে সাজবে।</p></div><div class="rise">`+W.map((w,i)=>{const id='e'+w.x,p=Math.round(wfr(w)*100),op=OPEN.has(id)||(i==ci&&!OPEN.has('x'));return`<details id="${id}" class="wkc${i==ci?' now':''}" ${op?'open':''}><summary><span class="wn">${bn(w.x+1)}</span><span class="wt"><b>${w.title}</b><small>${fd(w.st)} – ${fd(w.en)}</small></span><span class="mb s"><i style="width:${p}%"></i></span><em>${bn(p)}%</em></summary><div class="wb" id="wb${w.x}">${op?weekBody(w):''}</div></details>`}).join('')+'</div>'}
 /* ---- সেটিংস ---- */
-function dmf(){const wo=[...Array(7)].map((_,i)=>ad(W[0].st,i));return`<div class="fld"><h3>📅 কোন দিন কোন বিষয়</h3><p>প্রতিটি দিনে কোন বিষয় পড়বে বাছো। একটি বিষয় একটি দিনেই বসে — অন্য দিনে বাছলে সেটি সরে আসবে। যে বিষয় কোথাও বাছোনি সেটি নিজে নিজে সাজবে।</p>`+wo.map(d=>{const i=d.getDay(),we=S.weekend.includes(i);return`<div class="dmr"><b>${wdn(d)}</b>${we?'<span class="mu" style="margin:0">🌿 ছুটির দিন</span>':BK.map(s=>`<button data-dm="${i}|${s}" class="${(S.dm[i]||[]).includes(s)?'on':''}" style="--c:var(${SUB[s][1]})">${SUB[s][2]} ${SH[s]}</button>`).join('')}</div>`}).join('')+`<div class="row" style="margin-top:10px"><button class="btn" id="dmr">Auto-তে ফেরো</button></div></div>`}
+function dmf(){const wo=[...Array(7)].map((_,i)=>ad(W[0].st,i));return`<div class="fld"><h3>📅 কোন দিন কোন বিষয়${lkb('dm')}</h3><p>প্রতিটি দিনে কোন বিষয় পড়বে বাছো। একটি বিষয় একটি দিনেই বসে — অন্য দিনে বাছলে সেটি সরে আসবে। যে বিষয় কোথাও বাছোনি সেটি নিজে নিজে সাজবে।</p>`+wo.map(d=>{const i=d.getDay(),we=S.weekend.includes(i);return`<div class="dmr"><b>${wdn(d)}</b>${we?'<span class="mu" style="margin:0">🌿 ছুটির দিন</span>':BK.map(s=>`<button ${can('dm')?'':'disabled '}data-dm="${i}|${s}" class="${(S.dm[i]||[]).includes(s)?'on':''}" style="--c:var(${SUB[s][1]})">${SUB[s][2]} ${SH[s]}</button>`).join('')}</div>`}).join('')+`<div class="row" style="margin-top:10px"><button class="btn" id="dmr" ${can('dm')?'':'disabled'}>🔄 অটোমেটিক করে দাও</button></div></div>`}
 function set(){const last=W[W.length-1];return`<div class="rise"><h1>সেটিংস</h1><p class="mu">এখানে যা বদলাবে, রুটিন সেই অনুযায়ী নিজে নিজে সাজবে।</p></div>
- <div class="rise">${window.accountCard?accountCard():''}<div class="fld"><h3>👤 তোমার নাম</h3><p>ড্যাশবোর্ড ও লিডারবোর্ডে এই নাম দেখাবে</p><input type="text" id="nm" value="${esc(S.name)}" placeholder="নাম লেখো"></div>
- <div class="fld"><h3>🚀 কবে থেকে শুরু?</h3><p>এই তারিখ থেকে Cycle ১ শুরু হবে, প্রতি ৭ দিনে একটি করে সপ্তাহ।</p><input type="date" id="sd" value="${S.start}"><p style="margin:10px 0 0">প্রথম সপ্তাহ ${fd(W[0].st)} (${wdn(W[0].st)}) থেকে, শেষ সপ্তাহ ${fd(last.en)} পর্যন্ত। সাপ্তাহিক ছুটির পরের দিন থেকে নতুন সপ্তাহ শুরু হয়, তাই শুরুর তারিখের পরের প্রথম ${wdn(W[0].st)}-এ Cycle ১ শুরু হবে।</p></div>
- <div class="fld"><h3>🌿 সাপ্তাহিক ছুটি</h3><p>এক বা একাধিক দিন বাছো। এসব দিনে নতুন পড়া বসবে না, আর সপ্তাহের শেষ পড়ার দিনটি পরীক্ষার দিন হবে। ছুটির দিনেই সপ্তাহ শেষ হয় — এখন সপ্তাহের ক্রম: <b>${wdn(W[0].st)} → ${wdn(W[0].en)}</b>।</p><div class="wkd">${WD.map((n,i)=>`<button data-wk="${i}" class="${S.weekend.includes(i)?'on':''}">${n}</button>`).join('')}</div></div>
+ <div class="rise">${window.accountCard?accountCard():''}<div class="fld"><h3>👤 তোমার নাম${lkb('name')}</h3><p>ড্যাশবোর্ড ও লিডারবোর্ডে এই নাম দেখাবে</p><input type="text" id="nm" value="${esc(S.name)}" placeholder="নাম লেখো" ${can('name')?'':'disabled'}></div>
+ <div class="fld"><h3>🚀 কবে থেকে শুরু?${lkb('start')}</h3><p>এই তারিখ থেকে Cycle ১ শুরু হবে, প্রতি ৭ দিনে একটি করে সপ্তাহ।</p><input type="date" id="sd" value="${S.start}" ${can('start')?'':'disabled'}><p style="margin:10px 0 0">প্রথম সপ্তাহ ${fd(W[0].st)} (${wdn(W[0].st)}) থেকে, শেষ সপ্তাহ ${fd(last.en)} পর্যন্ত। সাপ্তাহিক ছুটির পরের দিন থেকে নতুন সপ্তাহ শুরু হয়, তাই শুরুর তারিখের পরের প্রথম ${wdn(W[0].st)}-এ Cycle ১ শুরু হবে।</p></div>
+ <div class="fld"><h3>🌿 সাপ্তাহিক ছুটি${lkb('weekend')}</h3><p>এক বা একাধিক দিন বাছো। এসব দিনে নতুন পড়া বসবে না, আর সপ্তাহের শেষ পড়ার দিনটি পরীক্ষার দিন হবে। ছুটির দিনেই সপ্তাহ শেষ হয় — এখন সপ্তাহের ক্রম: <b>${wdn(W[0].st)} → ${wdn(W[0].en)}</b>।</p><div class="wkd">${WD.map((n,i)=>`<button ${can('weekend')?'':'disabled '}data-wk="${i}" class="${S.weekend.includes(i)?'on':''}">${n}</button>`).join('')}</div></div>
  ${dmf()}
  ${gset()}
- <div class="fld"><h3>💾 ডেটা</h3><p>তোমার progress তোমার Google অ্যাকাউন্টে সেভ হয়।</p><div class="row"><button class="btn" id="ex">Progress export (JSON)</button><button class="btn" id="rs">Progress মুছে ফেলো</button></div></div></div>`}
-function view(){return(window.topBar?topBar():'')+({dash,list,set,lb:lbv,news:nv,admin:()=>window.adminView?adminView():''})[V]()}
-function render(){document.documentElement.dataset.theme=S.theme;scx();document.querySelectorAll('.nv').forEach(b=>b.classList.toggle('on',b.dataset.v==V));const m=$('#m');m.innerHTML=view();m.classList.remove('enter');void m.offsetWidth;m.classList.add('enter');scrollTo(0,0);if(V=='list')setTimeout(()=>{const n=$('details.now');n&&n.scrollIntoView({block:'center'})},60)}
-function redraw(){const y=scrollY,m=$('#m');m.classList.remove('enter');m.innerHTML=view();scrollTo(0,y)}
+ <div class="fld"><h3>💾 তোমার ডেটা</h3><p>তোমার অগ্রগতি তোমার Google অ্যাকাউন্টে সেভ হয়ে থাকে।</p><div class="row"><button class="btn" id="ex" ${can('export')?'':'disabled'}>ব্যাকআপ নামাও (JSON)</button><button class="btn" id="rs" ${can('reset')?'':'disabled'}>সব অগ্রগতি মুছে ফেলো</button></div></div><div class="fld dz"><h3>⚠️ অ্যাকাউন্ট ডিলিট</h3><p>এতে তোমার অ্যাকাউন্ট, অগ্রগতি ও সেভ করা key সব চিরতরে মুছে যাবে। নিশ্চিত করতে আবার Google দিয়ে লগ ইন করতে হবে।</p><button class="btn dng" id="delacc" ${can('del')&&window.deleteAccount?'':'disabled'}>🗑️ আমার অ্যাকাউন্ট ডিলিট করো</button></div></div>`}
+function view(){if((V=='news'&&!can('news'))||(V=='lb'&&!can('lb')))return'<div class="rise"><div class="box nset"><div class="big">🔒</div><h2>এটা এখন বন্ধ আছে</h2><p class="mu">অ্যাডমিন এই অংশটা তোমার জন্য আপাতত বন্ধ রেখেছে।</p></div></div>';return({dash,list,set,lb:lbv,news:nv,admin:()=>window.adminView?adminView():''})[V]()}
+function render(){document.documentElement.dataset.theme=S.theme;scx();document.querySelectorAll('.nv').forEach(b=>b.classList.toggle('on',b.dataset.v==V));const m=$('#m');m.innerHTML=view();setTimeout(()=>window.nbfit&&nbfit(),0);m.classList.remove('enter');void m.offsetWidth;m.classList.add('enter');scrollTo(0,0);if(V=='list')setTimeout(()=>{const n=$('details.now');n&&n.scrollIntoView({block:'center'})},60)}
+function redraw(){const y=scrollY,m=$('#m');m.classList.remove('enter');m.innerHTML=view();setTimeout(()=>window.nbfit&&nbfit(),0);scrollTo(0,y)}
 /* ---- ইভেন্ট ---- */
 document.addEventListener('toggle',e=>{const d=e.target;if(d.tagName=='DETAILS'&&d.classList.contains('wkc')){d.open?OPEN.add(d.id):OPEN.delete(d.id);OPEN.add('x');const b=d.querySelector('.wb');if(d.open&&!b.innerHTML)b.innerHTML=weekBody(W[+d.id.slice(1)])}},true);
 document.addEventListener('keydown',e=>{if(!NRX)return;if(e.key=='Escape')nclose();if(e.key=='ArrowRight')nstep_(1);if(e.key=='ArrowLeft')nstep_(-1)});
 document.addEventListener('click',e=>{const t=e.target,c=s=>t.closest(s);let x;
  if(c('#sb')){if(mq.matches)document.body.classList.toggle('mo');else{S.sc=!S.sc;save();scx()}return}
  if(c('#scr')){document.body.classList.remove('mo');return}
- if(x=c('.nv')){nclose();document.body.classList.remove('mo');PROF=null;V=x.dataset.v;return render()}
+ if(x=c('.nv')){window.nbseen&&nbseen();nclose();document.body.classList.remove('mo');PROF=null;V=x.dataset.v;return render()}
  if(c('#th')){S.theme=S.theme=='dark'?'light':'dark';save();return render()}
- if(x=c('[data-go]')){PROF=null;V=x.dataset.go;return render()}
+ if(x=c('[data-go]')){window.nbseen&&nbseen();PROF=null;V=x.dataset.go;return render()}
  if(c('[data-gload]'))return gmodels();
  if(x=c('[data-nm]')){NMD=x.dataset.nm;return redraw()}
  if(x=c('[data-nd]')){const d=ad(pd(ND),+x.dataset.nd);if(d<=T0())ND=iso(d);return redraw()}
@@ -629,7 +675,10 @@ document.addEventListener('click',e=>{const t=e.target,c=s=>t.closest(s);let x;
  if(t.id=='nrd')return nclose();
  if(x=c('[data-nnav]'))return nstep_(+x.dataset.nnav);
  if(c('[data-ngk]'))return nwgk(1);
- if(x=c('[data-nsv]')){const id=x.dataset.nsv;if(NSV[id])delete NSV[id];else if(NRX&&NRX.id==id)NSV[id]={...NRX,sv:Date.now()};sv('bcsSave',NSV);x.textContent=NSV[id]?'⭐ সেভড':'☆ সেভ';if(NT=='sv'&&!NSV[id]){nclose();redraw()}return}
+ if(x=c('[data-nsv]')){if(deny('star'))return;const id=x.dataset.nsv;
+  if(window.NSH){const on=!NSV[id];NSH.star(id,NRX&&NRX.id==id?NRX:null,on).then(ok=>{if(ok===false)return;x.textContent=on?'⭐ গুরুত্বপূর্ণ':'☆ গুরুত্বপূর্ণ করো';if(!on&&NT=='sv'){nclose();redraw()}});return}
+  if(NSV[id])delete NSV[id];else if(NRX&&NRX.id==id)NSV[id]={...NRX,sv:Date.now()};sv('bcsSave',NSV);x.textContent=NSV[id]?'⭐ গুরুত্বপূর্ণ':'☆ গুরুত্বপূর্ণ করো';if(NT=='sv'&&!NSV[id]){nclose();redraw()}return}
+ if(x=c('[data-nshare]')){const id=x.dataset.nshare,it=NRX&&NRX.id==id?NRX:NIT[id];if(it){if(navigator.share)navigator.share({title:it.h,text:String(it.c||'').slice(0,200),url:it.u}).catch(()=>{});else{try{navigator.clipboard.writeText(it.h+'\n'+it.u);toast('📋 লিংক কপি হয়েছে')}catch(e){toast('শেয়ার করা যায়নি')}}}return}
  if(c('[data-nai]')){GCD={};NLIM=0;return enrich(nk())}
  if(x=c('[data-pf]')){LBY=scrollY;PROF=x.dataset.pf;PF='all';PFN=12;V='lb';try{history.pushState({pf:1},'')}catch(e){}return render()}
  if(c('#pback')){if(history.state&&history.state.pf)history.back();else{PROF=null;render();scrollTo(0,LBY)}return}
@@ -637,16 +686,17 @@ document.addEventListener('click',e=>{const t=e.target,c=s=>t.closest(s);let x;
  if(c('[data-more]')){PFN+=12;return redraw()}
  if(x=c('[data-gt]')){const[k,dd]=x.dataset.gt.split('|');SEL=dd;redraw();return setTimeout(()=>{const h=$('#dayh');h&&h.scrollIntoView({behavior:'smooth',block:'start'});const cd=document.getElementById('c-'+k);if(cd){cd.classList.add('flash');setTimeout(()=>cd.classList.remove('flash'),1600)}},40)}
  if(x=c('[data-x]')){const k=x.dataset.x;EXP.has(k)?EXP.delete(k):EXP.add(k);x.closest('.wi').classList.toggle('open');return}
- if(x=c('[data-dm]')){const[di,sb]=x.dataset.dm.split('|'),a=S.dm[di]||(S.dm[di]=[]),had=a.includes(sb);Object.keys(S.dm).forEach(k=>S.dm[k]=S.dm[k].filter(q=>q!=sb));if(!had)(S.dm[di]=S.dm[di]||[]).push(sb);build();SEL=null;save();return redraw()}
+ if(x=c('[data-dm]')){if(deny('dm'))return;const[di,sb]=x.dataset.dm.split('|'),a=S.dm[di]||(S.dm[di]=[]),had=a.includes(sb);Object.keys(S.dm).forEach(k=>S.dm[k]=S.dm[k].filter(q=>q!=sb));if(!had)(S.dm[di]=S.dm[di]||[]).push(sb);build();SEL=null;save();return redraw()}
  if(x=c('[data-p]')){const[k,p]=x.dataset.p.split('|');return tog(k,+p,e)}
  if(x=c('[data-all]'))return tog(x.dataset.all,0,e,1);
  if(x=c('[data-d]')){SEL=x.dataset.d;return redraw()}
  if(x=c('[data-goto]')){V='list';OPEN.add('e'+x.dataset.goto);OPEN.add('x');render();return setTimeout(()=>{const n=$('#e'+x.dataset.goto);n&&n.scrollIntoView({block:'center'})},80)}
- if(x=c('[data-wk]')){const d=+x.dataset.wk,i=S.weekend.indexOf(d);i<0?S.weekend.push(d):S.weekend.splice(i,1);if(S.weekend.length>6)S.weekend=[d==5?6:5];build();SEL=null;save();return redraw()}
- if(t.id=='dmr'){S.dm={};build();SEL=null;save();return redraw()}
- if(t.id=='ex'){const b=new Blob([JSON.stringify({state:S,summary:summary()},null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='bcs-progress.json';a.click()}
- if(t.id=='rs'&&confirm('সব progress মুছে যাবে। নিশ্চিত?')){S.done={};S.log={};save();redraw()}});
-document.addEventListener('change',e=>{const t=e.target;if(t.id=='lbm'){LBM=t.value;redraw()}if(t.id=='nm'){S.name=t.value.trim();save()}if(t.id=='gk'){GM.k=t.value.trim();sv('bcsGem',GM);NERR={};GCD={}}if(t.id=='gn'){GM.gn=t.value.trim();sv('bcsGem',GM);NERR={}}if(t.id=='gm'){GM.m=t.value;GM.l=(GM.ms.find(m=>m.n==t.value)||{}).l||8192;sv('bcsGem',GM);NERR={};toast('✅ মডেল: '+t.value.replace('models/',''))}if(t.id=='nd'&&t.value){ND=t.value>iso(T0())?iso(T0()):t.value;redraw()}if(t.id=='nmo'&&t.value){NMO=t.value;redraw()}if(t.id=='sd'&&t.value){S.start=t.value;build();SEL=null;save();redraw();toast('🗓️ রুটিন নতুন করে সাজানো হলো')}});
+ if(x=c('[data-wk]')){if(deny('weekend'))return;const d=+x.dataset.wk,i=S.weekend.indexOf(d);i<0?S.weekend.push(d):S.weekend.splice(i,1);if(S.weekend.length>6)S.weekend=[d==5?6:5];build();SEL=null;save();return redraw()}
+ if(t.id=='dmr'){if(deny('dm'))return;S.dm={};build();SEL=null;save();return redraw()}
+ if(t.id=='ex'){if(deny('export'))return;const b=new Blob([JSON.stringify({state:S,summary:summary()},null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='bcs-progress.json';a.click()}
+ if(t.id=='rs'){if(deny('reset'))return;if(confirm('তোমার সব অগ্রগতি মুছে যাবে। নিশ্চিত?')){S.done={};S.log={};save();redraw()}return}
+ if(t.id=='delacc'){if(deny('del'))return;window.deleteAccount&&deleteAccount()}});
+document.addEventListener('change',e=>{const t=e.target;if(t.id=='lbm'){LBM=t.value;redraw()}if(t.id=='nm'){if(deny('name'))return redraw();S.name=t.value.trim();save()}if(t.id=='gk'){GM.k=t.value.trim();gsv();NERR={};GCD={}}if(t.id=='gn'){GM.gn=t.value.trim();gsv();NERR={}}if(t.id=='gm'){GM.m=t.value;GM.l=(GM.ms.find(m=>m.n==t.value)||{}).l||8192;gsv();NERR={};toast('✅ মডেল: '+t.value.replace('models/',''))}if(t.id=='nd'&&t.value){ND=t.value>iso(T0())?iso(T0()):t.value;redraw()}if(t.id=='nmo'&&t.value){NMO=t.value;redraw()}if(t.id=='sd'&&t.value){if(deny('start'))return redraw();S.start=t.value;build();SEL=null;save();redraw();toast('🗓️ রুটিন নতুন করে সাজানো হলো')}});
 addEventListener('popstate',()=>{if(PROF){PROF=null;render();scrollTo(0,LBY)}});
 build();render();
 </script>
