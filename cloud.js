@@ -27,7 +27,7 @@ const clean=(id,d)=>{const done={},log={};for(const[k,v]of Object.entries(d.done
  return{id,n:String(d.n||'User').slice(0,40),done,log}};
 
 /* ---- সিলেবাস ---- */
-function useSyllabus(d){SYL=d;try{d?setSyllabus(d.text,d.seq):setSyllabus(DEF_SYL.text,DEF_SYL.seq)}catch(e){setSyllabus(DEF_SYL.text,DEF_SYL.seq)}}
+function useSyllabus(d){SYL=d;try{d?setSyllabus(d.text,d.seq,d.plan):setSyllabus(DEF_SYL.text,DEF_SYL.seq)}catch(e){setSyllabus(DEF_SYL.text,DEF_SYL.seq)}}
 
 /* ---- লগইন ---- */
 const inApp=/FBAN|FBAV|Instagram|; wv\)/.test(navigator.userAgent);
@@ -110,7 +110,7 @@ window.accountCard=()=>`<div class="fld acc"><div class="row"><img src="${q(ME&&
 
 /* ================= অ্যাডমিন ================= */
 let TAB='users',DATA=null,FIND='',DRAFT=null,HIST=[];
-async function load(){const[u,a,b,h]=await Promise.all(['users','admins','blocked','history'].map(c=>db.collection(c).get()));
+async function load(){const[u,a,b,h]=await Promise.all(['users','admins','blocked','history'].map(c=>c=='history'?db.collection(c).orderBy('at','desc').limit(10).get():db.collection(c).get()));
  DATA={users:u.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>(y.lastSeen||0)-(x.lastSeen||0)),admins:new Set(a.docs.map(d=>d.id)),blocked:new Set(b.docs.map(d=>d.id))};
  HIST=h.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>y.at-x.at).slice(0,10)}
 const again=()=>load().then(()=>{if(V=='admin')redraw()}).catch(e=>toast(' '+e.message));
@@ -126,10 +126,10 @@ function sylTab(){const d=DRAFT;return`<div class="fld"><h3>বর্তমা�
  <div class="fld"><h3>আগের ভার্সন</h3>${HIST.map(h=>`<div class="au"><div class="nm">${day(h.at)} · ${bn(lessons(h.text))} Cycle</div><button class="btn" data-adm="restore|${q(h.id)}">ফিরিয়ে আনো</button></div>`).join('')||'<p>এখনো কিছু নেই</p>'}</div>`}
 window.adminView=()=>{if(!ADMIN)return'';if(!DATA){again();return'<div class="empty">লোড হচ্ছে…</div>'}
  const tab=(k,l)=>`<button class="btn" data-adm="tab|${k}" style="${TAB==k?'border-color:var(--ac);color:var(--ac)':''}">${l}</button>`;
- return`<div class="adm"><h1>অ্যাডমিন</h1><div class="row" style="margin-bottom:12px">${tab('users','ইউজার')}${tab('perm',' অনুমতি')}${tab('syl','সিলেবাস')}${tab('set','সেটিংস')}<button class="btn" data-adm="reload">↻</button></div>${
+ return`<div class="adm"><h1>অ্যাডমিন</h1><div class="row" style="margin-bottom:12px">${tab('users','ইউজার')}${tab('perm',' অনুমতি')}${tab('plan','✏ এডিটর')}${tab('syl','সিলেবাস CSV')}${tab('set','সেটিংস')}<button class="btn" data-adm="reload">↻</button></div>${
  TAB=='users'?`<div class="fld"><p>মোট ${bn(DATA.users.length)} · আজ সক্রিয় ${bn(DATA.users.filter(u=>now()-u.lastSeen<864e5).length)} · ব্লক ${bn(DATA.blocked.size)}</p><input type="search" id="afind" placeholder="নাম বা email খোঁজো" value="${q(FIND)}"><div id="alist">${userList()}</div><div class="row"><button class="btn" data-adm="csvusers">ইউজার লিস্ট CSV</button></div></div>`
  :TAB=='perm'?permTab()
- :TAB=='syl'?sylTab()
+ :TAB=='plan'?planTab():TAB=='syl'?sylTab()
  :setTab()}</div>`};
 
 /* ---- অনুমতি ও সেটিংস ট্যাব ---- */
@@ -168,9 +168,45 @@ function parseSyllabus(raw){raw=raw.replace(/^\ufeff/,'');const errors=[],lines=
  if(!lines.length)errors.push('কোনো Cycle পাওয়া যায়নি');
  const old=(SYL?SYL.seq:DEF_SYL.seq).split(' '),same=old.filter(x=>+x).join()==ids.join();
  return{text:lines.join('\n'),seq:same?old.join(' '):autoSeq(ids),errors}}
-async function publish(text,seq){const by=ME.email,cur=SYL||DEF_SYL,b=db.batch(),at=now();
- b.set(db.collection('history').doc(),{text:cur.text,seq:cur.seq,at,by});b.set(doc('config','syllabus'),{text,seq,at,by});await b.commit();
- useSyllabus({text,seq,at,by});build();SEL=null;DRAFT=null;toast(' সিলেবাস publish হয়েছে');await again()}
+async function publish(text,seq,plan){const by=ME.email,cur=SYL||DEF_SYL,b=db.batch(),at=now();plan=plan||'';
+ b.set(db.collection('history').doc(),{text:cur.text,seq:cur.seq,plan:cur.plan||'',at,by});b.set(doc('config','syllabus'),{text,seq,plan,at,by});await b.commit();
+ useSyllabus({text,seq,plan,at,by});build();SEL=null;DRAFT=null;PE=null;PDIRTY=false;PERR=[];OPENW=new Set();toast(' সিলেবাস publish হয়েছে');await again()}
+
+/* ================= সিলেবাস এডিটর: সপ্তাহ → দিন → বিষয়/টপিক/পৃষ্ঠা ================= */
+let PE=null,PDIRTY=false,PERR=[],OPENW=new Set();
+const DAYN=['শনি','রবি','সোম','মঙ্গল','বুধ','বৃহ','শুক্র'],DTY=[['','অটো (ইউজারের সেটিং)'],['s','পড়ার দিন'],['x','এক্সাম দিন'],['f','ছুটি (Free)']],PGRE=/^\d+(-\d+)?(,\d+(-\d+)?)*$/,rid=()=>Math.random().toString(36).slice(2,7);
+const peFrom=d=>{if(d.plan){try{const o=JSON.parse(d.plan);if(o&&Array.isArray(o.w))return o}catch(e){}}
+ const rows={};d.text.trim().split('\n').forEach(r=>{const f=r.split('|');rows[f[0]]=f});
+ return{w:d.seq.trim().split(/\s+/).map((k,x)=>{if(k=='R'||k=='M')return{k,id:x};const f=rows[k]||[],it=[];BK.forEach((s,j)=>{const[t,p]=(f[j+1]||'').split('~');if(t)it.push({s,t,p:p||'',d:-1})});return{k:'C',n:+k,it}})}};
+const peLegacy=o=>{const seq=[],lines=[],cl=v=>String(v||'').replace(/[|~\r\n]/g,' ').trim();o.w.forEach(w=>{if(w.k=='C'){seq.push(String(w.n));const f=[String(w.n)];BK.forEach(s=>{const i=w.it.find(i=>i.s==s);f.push(i?cl(i.t)+(i.p?'~'+i.p:''):'')});lines.push(f.join('|'))}else seq.push(w.k)});return{text:lines.join('\n'),seq:seq.join(' ')}};
+const peName=w=>w.lb||(w.k=='C'?'Cycle '+bn(w.n):w.k=='R'?'রিভিশন সপ্তাহ':'মডেল টেস্ট সপ্তাহ');
+const peSum=x=>{const w=PE.w[x],c=w.k=='C'?w.it.filter(i=>String(i.t||'').trim()).length:0;return`<b>সপ্তাহ ${bn(x+1)}</b><span>${q(peName(w))}</span>${c?`<small>${bn(c)}টি পড়া</small>`:''}${(w.dt&&w.dt.some(v=>v))?'<small>দিন সেট করা</small>':''}`};
+const peItem=(x,j,it)=>`<div class="pit" style="--c:var(${(SUB[it.s]||SUB.b)[0]})"><select data-pf="${x}|${j}|s" aria-label="বিষয়">${BK.map(s=>`<option value="${s}" ${it.s==s?'selected':''}>${q(sn(s))}</option>`).join('')}</select><input data-pf="${x}|${j}|t" placeholder="টপিক / অধ্যায় / বইয়ের নাম" value="${q(it.t)}" maxlength="300"><input data-pf="${x}|${j}|p" placeholder="পৃষ্ঠা  3-12,298-304" value="${q(it.p)}" inputmode="text"><select data-pf="${x}|${j}|d" aria-label="দিন"><option value="-1" ${it.d<0||it.d>6?'selected':''}>দিন: অটো</option>${DAYN.map((n,i)=>`<option value="${i}" ${it.d==i?'selected':''}>দিন ${bn(i+1)} (${n})</option>`).join('')}</select><button class="btn" data-adm="irm|${x}.${j}" aria-label="মুছো">✕</button></div>`;
+function weekEd(x){const w=PE.w[x],dt=w.dt||[],C=w.k=='C',bad=pg=>pg&&!PGRE.test(String(pg).replace(/\s/g,''));
+ const tools=`<div class="row pwt"><button class="btn" data-adm="wup|${x}">↑ উপরে</button><button class="btn" data-adm="wdn|${x}">↓ নিচে</button><button class="btn" data-adm="wnew|${x}">＋ এর পরে নতুন Cycle</button>${C?`<button class="btn" data-adm="wcp|${x}">কপি করো</button><button class="btn" data-adm="autol|${x}">অটো দিন সাজাও</button>`:''}<button class="btn" data-adm="wrm|${x}" style="color:#d33">সপ্তাহ মুছো</button></div>`;
+ const meta=`<div class="pm"><label>সপ্তাহের নাম (ফাঁকা = ডিফল্ট)<input data-pf="${x}|lb" value="${q(w.lb||'')}" maxlength="60" placeholder="${q(peName({k:w.k,n:w.n}))}"></label>${C?`<span class="mu">Cycle নম্বর ${bn(w.n)} (বদলানো যায় না)</span>`:`<span class="mu">${w.k=='R'?'আগের ৪টি Cycle থেকে রিভিশন নিজে তৈরি হয়।':'এই সপ্তাহে মডেল টেস্ট এক্সাম দিনে বসে।'}</span>`}</div>`;
+ const days=[...Array(7)].map((_,i)=>{const its=C?w.it.map((it,j)=>[it,j]).filter(([it])=>it.d==i):[];
+  return`<div class="ped"><div class="ph"><b>দিন ${bn(i+1)}</b><small>${DAYN[i]}</small><select data-pf="${x}|dt|${i}" aria-label="দিনের ধরন">${DTY.map(([v,l])=>`<option value="${v}" ${(dt[i]||'')==v?'selected':''}>${l}</option>`).join('')}</select></div>${its.map(([it,j])=>peItem(x,j,it)).join('')}${its.some(([it])=>bad(it.p))?'<p class="warn">পৃষ্ঠার format ঠিক নয়। যেমন: 3-12,298-304</p>':''}${C?`<button class="btn" data-adm="iadd|${x}.${i}">＋ পড়া যোগ করো</button>`:''}${dt[i]=='f'&&its.length?'<p class="warn">এই দিন ছুটি, কিন্তু পড়া বসানো আছে।</p>':''}</div>`}).join('');
+ const au=C?w.it.map((it,j)=>[it,j]).filter(([it])=>!(it.d>=0&&it.d<7)):[];
+ const auto=C?`<div class="ped pea"><div class="ph"><b>দিন ঠিক করা নেই (অটো)</b><small>ইউজারের সেটিং অনুযায়ী নিজে দিনে বসবে</small></div>${au.map(([it,j])=>peItem(x,j,it)).join('')}${au.some(([it])=>bad(it.p))?'<p class="warn">পৃষ্ঠার format ঠিক নয়। যেমন: 3-12,298-304</p>':''}<button class="btn" data-adm="iadd|${x}.-1">＋ পড়া যোগ করো</button></div>`:'';
+ return tools+meta+auto+days}
+const weekCard=(w,x)=>`<details class="pw" data-pw="${x}" ${OPENW.has(x)?'open':''}><summary>${peSum(x)}</summary><div class="pwb">${OPENW.has(x)?weekEd(x):''}</div></details>`;
+function planTab(){if(!PE)PE=peFrom(SYL||DEF_SYL);
+ return`<div class="fld"><h3>সিলেবাস এডিটর</h3><p>সপ্তাহ খুলে প্রতিটা দিনে বিষয়, টপিক ও পৃষ্ঠা বসাও। দিনকে পড়ার দিন / এক্সাম / ছুটি করো, নতুন সপ্তাহ যোগ করো, সরাও বা ক্রম বদলাও। শেষে <b>Publish</b> চাপলে সবার routine বদলাবে।</p><p class="mu">দিন ১ = সপ্তাহের প্রথম দিন (ডিফল্টে শনিবার)। যে পড়ায় দিন ঠিক করা নেই, সেটা ইউজারের নিজের সেটিং অনুযায়ী বসে।</p>
+ ${PERR.length?`<div class="warn">${PERR.slice(0,8).map(q).join('<br>')}</div>`:''}
+ <div class="row"><button class="btn" data-adm="addC">＋ নতুন Cycle সপ্তাহ</button><button class="btn" data-adm="addR">＋ রিভিশন সপ্তাহ</button><button class="btn" data-adm="addM">＋ মডেল টেস্ট সপ্তাহ</button></div>
+ <div class="row" style="margin-top:8px"><button class="btn pri" data-adm="ppub">Publish (${bn(PE.w.length)}টি সপ্তাহ)</button><button class="btn" data-adm="pdisc">বাতিল / আবার লোড</button>${PDIRTY?'<span class="mu" style="margin:0">● সেভ করা হয়নি</span>':''}</div></div><div class="pe">${PE.w.map(weekCard).join('')}</div>`}
+const peRefresh=x=>{const d=document.querySelector(`details[data-pw="${x}"]`);if(!d)return;d.querySelector('.pwb').innerHTML=weekEd(x);d.querySelector('summary').innerHTML=peSum(x)};
+const peSet=(pf,val,commit)=>{if(!PE)return;const a=pf.split('|'),x=+a[0],w=PE.w[x];if(!w)return;PDIRTY=true;
+ if(a[1]=='lb'){w.lb=val.slice(0,60);if(!w.lb)delete w.lb;if(commit){const s=document.querySelector(`details[data-pw="${x}"] summary`);s&&(s.innerHTML=peSum(x))}return}
+ if(a[1]=='dt'){const i=+a[2];w.dt=w.dt||Array(7).fill('');w.dt[i]=val;if(w.dt.every(v=>!v))delete w.dt;if(commit)peRefresh(x);return}
+ const it=w.it&&w.it[+a[1]];if(!it)return;if(a[2]=='d')it.d=+val;else it[a[2]]=val;if(commit&&(a[2]=='d'||a[2]=='s'))peRefresh(x);else if(commit&&a[2]=='t'){const s=document.querySelector(`details[data-pw="${x}"] summary`);s&&(s.innerHTML=peSum(x))}};
+const newC=at=>{const n=Math.max(0,...PE.w.filter(w=>w.k=='C').map(w=>w.n))+1;return{k:'C',n,it:BK.map(s=>({s,t:'',p:'',d:-1,id:rid()}))}};
+const peOpen=i=>{OPENW=new Set(i==null?[]:[i]);PDIRTY=true;redraw()};
+document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset.pf;if(f)peSet(f,e.target.value,false)});
+document.addEventListener('change',e=>{const f=e.target.dataset&&e.target.dataset.pf;if(f)peSet(f,e.target.value,true)});
+document.addEventListener('toggle',e=>{const d=e.target;if(!d.dataset||d.dataset.pw==null||!PE)return;const x=+d.dataset.pw;if(d.open){OPENW.add(x);if(!d.querySelector('.pwb').children.length)d.querySelector('.pwb').innerHTML=weekEd(x)}else OPENW.delete(x)},true);
+addEventListener('beforeunload',e=>{if(PDIRTY){e.preventDefault();e.returnValue=''}});
 
 const ACT={
  logout:out,reload:again,tab:k=>{TAB=k;if(k=='perm')PD=null;redraw()},
@@ -186,8 +222,8 @@ const ACT={
  publish:async()=>{const seq=$('#sylseq').value.trim().split(/\s+/),ids=DRAFT.text.split('\n').map(l=>l.split('|')[0]);
   const bad=seq.filter(x=>x!='R'&&x!='M'&&!ids.includes(x)),miss=ids.filter(x=>!seq.includes(x));
   if(bad.length||miss.length)return toast(' ক্রম ঠিক করো — '+(bad.length?'অচেনা: '+bad.join(','):'বাদ পড়েছে: '+miss.join(',')));
-  if(confirm('সব ইউজারের routine বদলে যাবে। Publish করবে?'))await publish(DRAFT.text,seq.join(' '))},
- restore:async id=>{const h=HIST.find(x=>x.id==id);if(h&&confirm('এই ভার্সন ফিরিয়ে আনবে?'))await publish(h.text,h.seq)},
+  if(confirm('সব ইউজারের routine বদলে যাবে'+((SYL&&SYL.plan)?' এবং এডিটরে করা দিন-ভিত্তিক প্ল্যান মুছে যাবে (History থেকে ফেরানো যাবে)':'')+'। Publish করবে?'))await publish(DRAFT.text,seq.join(' '))},
+ restore:async id=>{const h=HIST.find(x=>x.id==id);if(h&&confirm('এই ভার্সন ফিরিয়ে আনবে?'))await publish(h.text,h.seq,h.plan||'')},
  savenotice:async()=>{const txt=$('#anotice').value.trim().slice(0,600),dv=+$('#anexp').value,c={notice:txt,nmode:$('#anmode').value,nid:(txt!=(CFG.notice||'')||$('#anrenew').checked||!CFG.nid)?now():CFG.nid};if(dv>=0)c.nexp=dv?now()+dv*864e5:0;await doc('config','app').set(c,{merge:true});Object.assign(CFG,c);toast(' নোটিশ সেভ হয়েছে');redraw()},
  clrnotice:async()=>{if(!confirm('নোটিশ মুছে দেবে?'))return;const c={notice:'',nexp:0,nid:now()};await doc('config','app').set(c,{merge:true});Object.assign(CFG,c);toast('নোটিশ মুছে গেছে');redraw()},
  savedef:async()=>{const c={start:$('#astart').value||CFG.start,signups:$('#asign').checked,dweekend:[...document.querySelectorAll('.adw:checked')].map(x=>+x.value)};if(c.dweekend.length>6)return toast(' ৬টির বেশি ছুটি হয় না');await doc('config','app').set(c,{merge:true});Object.assign(CFG,c);toast(' সেভ হয়েছে')},
@@ -196,6 +232,33 @@ const ACT={
  pallreset:async()=>{if(!confirm('সবার আলাদা অনুমতি মুছে যাবে। নিশ্চিত?'))return;const sn=await db.collection('perms').get();for(let i=0;i<sn.docs.length;i+=400){const b=db.batch();sn.docs.slice(i,i+400).forEach(d=>b.delete(d.ref));await b.commit()}PU={};toast(' সবাই এখন ডিফল্টে');redraw()},
  perm:id=>{TAB='perm';PD=null;loadPerm(id)},
  cfgdl:async()=>{const ps=await db.collection('perms').get();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:CFG,perms:Object.fromEntries(ps.docs.map(d=>[d.id,d.data()])),at:now()},null,1)],{type:'application/json'}));a.download='bcs-settings-backup.json';a.click()}};
+Object.assign(ACT,{
+ addC:()=>{PE.w.push(newC());peOpen(PE.w.length-1)},
+ addR:()=>{PE.w.push({k:'R',id:'n'+rid()});peOpen(PE.w.length-1)},
+ addM:()=>{PE.w.push({k:'M',id:'n'+rid()});peOpen(PE.w.length-1)},
+ wnew:x=>{x=+x;PE.w.splice(x+1,0,newC());peOpen(x+1)},
+ wcp:x=>{x=+x;const w=JSON.parse(JSON.stringify(PE.w[x]));w.n=newC().n;w.it.forEach(i=>i.id=rid());delete w.lb;PE.w.splice(x+1,0,w);peOpen(x+1)},
+ wup:x=>{x=+x;if(x<1)return;[PE.w[x-1],PE.w[x]]=[PE.w[x],PE.w[x-1]];peOpen(x-1)},
+ wdn:x=>{x=+x;if(x>=PE.w.length-1)return;[PE.w[x+1],PE.w[x]]=[PE.w[x],PE.w[x+1]];peOpen(x+1)},
+ wrm:x=>{x=+x;const w=PE.w[x];if(PE.w.length<2)return toast(' অন্তত একটি সপ্তাহ রাখতে হবে');if(!confirm(peName(w)+' মুছবে? এই সপ্তাহের পড়া সবার routine থেকে সরে যাবে।'))return;PE.w.splice(x,1);peOpen(Math.min(x,PE.w.length-1))},
+ iadd:a=>{const[x,d]=a.split('.').map(Number),w=PE.w[x];w.it.push({s:BK.find(s=>!w.it.some(i=>i.s==s))||'b',t:'',p:'',d,id:rid()});PDIRTY=true;peRefresh(x)},
+ irm:a=>{const[x,j]=a.split('.').map(Number),it=PE.w[x].it[j];if(it&&(it.t||it.p)&&!confirm('এই পড়াটা মুছবে?'))return;PE.w[x].it.splice(j,1);PDIRTY=true;peRefresh(x)},
+ autol:x=>{x=+x;const w=PE.w[x],dt=w.dt||[],fr=i=>dt[i]=='f'||(!dt[i]&&i==6),st=[0,1,2,3,4,5,6].filter(i=>!fr(i)),xi=dt.indexOf('x'),ex=xi>=0?xi:st[st.length-1],wk=st.filter(i=>i!=ex),wd=wk.length?wk:st;if(!wd.length||!w.it.length)return;w.it.forEach((it,j)=>it.d=wd[Math.floor(j*wd.length/w.it.length)]);PDIRTY=true;peRefresh(x)},
+ pdisc:()=>{if(PDIRTY&&!confirm('সব অসেভ পরিবর্তন বাদ যাবে। নিশ্চিত?'))return;PE=null;PDIRTY=false;PERR=[];OPENW=new Set();redraw()},
+ ppub:async()=>{const o=JSON.parse(JSON.stringify(PE)),er=[],ns=new Set();let cyc=0,drop=0;
+  o.w.forEach((w,x)=>{const nm='সপ্তাহ '+bn(x+1)+' ('+peName(w)+')';
+   if(w.k=='C'){cyc++;if(ns.has(w.n))er.push(nm+': Cycle নম্বর দুইবার আছে');ns.add(w.n);const n0=w.it.length;w.it=w.it.filter(i=>String(i.t||'').trim());drop+=n0-w.it.length;
+    if(!w.it.length)er.push(nm+': অন্তত একটি পড়া (টপিক সহ) দাও, অথবা সপ্তাহটা মুছে দাও');
+    w.it.forEach(i=>{i.t=String(i.t).trim().slice(0,300);i.p=String(i.p||'').replace(/\s/g,'');i.d=Number.isInteger(+i.d)&&+i.d>=0&&+i.d<7?+i.d:-1;
+     if(i.p&&!PGRE.test(i.p))er.push(nm+': পৃষ্ঠার format ঠিক নয় — '+i.p);else if(i.p&&i.p.split(',').some(r=>{const[a,b]=r.split('-').map(Number);return b<a}))er.push(nm+': পৃষ্ঠার রেঞ্জ উল্টো — '+i.p)})}
+   else if(!cyc)er.push(nm+': এর আগে অন্তত একটি Cycle সপ্তাহ লাগবে');
+   if(w.dt)w.dt=w.dt.map(v=>v||'')});
+  if(!cyc)er.push('কমপক্ষে একটি Cycle সপ্তাহ লাগবে');
+  PERR=er;if(er.length){redraw();return toast(' '+er[0])}
+  const leg=peLegacy(o),js=JSON.stringify(o);if(js.length>700000)return toast(' সিলেবাস অনেক বড় হয়ে গেছে');
+  if(confirm('সব ইউজারের routine বদলে যাবে'+(drop?' ('+bn(drop)+'টি ফাঁকা পড়া বাদ যাবে)':'')+'। Publish করবে?'))await publish(leg.text,leg.seq,js)}
+});
+(()=>{const s=document.createElement('style');s.textContent=`.pe .pw{border:1px solid var(--ln);border-radius:14px;background:var(--card);margin:8px 0;overflow:hidden}.pw>summary{padding:12px 14px;cursor:pointer;list-style:none;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.pw>summary::-webkit-details-marker{display:none}.pw>summary small{color:var(--mu);font-size:12px;background:var(--chip);padding:2px 8px;border-radius:99px}.pw[open]>summary{border-bottom:1px solid var(--ln)}.pwb{padding:6px 12px 14px}.pwt{margin:8px 0}.pwt .btn,.ped .btn{padding:6px 11px;font-size:13px}.pm{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin:6px 0 10px}.pm label{display:grid;gap:4px;font-size:13px;color:var(--mu);flex:1;min-width:200px}.ped{border-top:1px dashed var(--ln);padding:10px 0}.pea{background:var(--chip);border-radius:12px;padding:10px;border-top:0;margin-bottom:6px}.ph{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}.ph small{color:var(--mu)}.ph select{margin-left:auto;width:auto!important}.pit{display:grid;grid-template-columns:170px 1fr 170px 150px auto;gap:6px;margin:6px 0;border-left:4px solid var(--c,var(--br));padding-left:8px}.pe input,.pe select{padding:8px 10px;border:1px solid var(--ln);border-radius:10px;background:var(--bg);min-width:0;width:100%}@media(max-width:760px){.pit{grid-template-columns:1fr 1fr}.pit input[data-pf$="|t"]{grid-column:1/-1}}`;document.head.appendChild(s)})();
 document.addEventListener('click',e=>{const b=e.target.closest('[data-adm]');if(!b)return;const[a,id]=b.dataset.adm.split('|');Promise.resolve(ACT[a](id)).catch(x=>toast(' '+(x.code||x.message)))});
 document.addEventListener('input',e=>{if(e.target.id=='afind'){FIND=e.target.value;$('#alist').innerHTML=userList()}});
 document.addEventListener('change',async e=>{if(e.target.id!='sylfile'||!e.target.files[0])return;DRAFT=parseSyllabus(await e.target.files[0].text());e.target.blur();redraw()});
