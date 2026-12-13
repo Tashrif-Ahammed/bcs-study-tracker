@@ -126,7 +126,7 @@ function sylTab(){const d=DRAFT;return`<div class="fld"><h3>বর্তমা�
  <div class="fld"><h3>আগের ভার্সন</h3>${HIST.map(h=>`<div class="au"><div class="nm">${day(h.at)} · ${bn(lessons(h.text))} Cycle</div><button class="btn" data-adm="restore|${q(h.id)}">ফিরিয়ে আনো</button></div>`).join('')||'<p>এখনো কিছু নেই</p>'}</div>`}
 window.adminView=()=>{if(!ADMIN)return'';if(!DATA){again();return'<div class="empty">লোড হচ্ছে…</div>'}
  const tab=(k,l)=>`<button class="btn" data-adm="tab|${k}" style="${TAB==k?'border-color:var(--ac);color:var(--ac)':''}">${l}</button>`;
- return`<div class="adm"><h1>অ্যাডমিন</h1><div class="row" style="margin-bottom:12px">${tab('plan','✏ সিলেবাস এডিটর')}${tab('users','ইউজার')}${tab('perm',' অনুমতি')}${tab('syl','সিলেবাস CSV')}${tab('set','সেটিংস')}<button class="btn" data-adm="reload">↻</button></div>${
+ return`<div class="adm"><h1>অ্যাডমিন</h1><div class="row" style="margin-bottom:12px">${tab('plan','✏ '+Lg('রুটিন এডিটর','Routine Editor'))}${tab('users','ইউজার')}${tab('perm',' অনুমতি')}${tab('syl','সিলেবাস CSV')}${tab('set','সেটিংস')}<button class="btn" data-adm="reload">↻</button></div>${
  TAB=='users'?`<div class="fld"><p>মোট ${bn(DATA.users.length)} · আজ সক্রিয় ${bn(DATA.users.filter(u=>now()-u.lastSeen<864e5).length)} · ব্লক ${bn(DATA.blocked.size)}</p><input type="search" id="afind" placeholder="নাম বা email খোঁজো" value="${q(FIND)}"><div id="alist">${userList()}</div><div class="row"><button class="btn" data-adm="csvusers">ইউজার লিস্ট CSV</button></div></div>`
  :TAB=='perm'?permTab()
  :TAB=='plan'?planTab():TAB=='syl'?sylTab()
@@ -170,42 +170,49 @@ function parseSyllabus(raw){raw=raw.replace(/^\ufeff/,'');const errors=[],lines=
  return{text:lines.join('\n'),seq:same?old.join(' '):autoSeq(ids),errors}}
 async function publish(text,seq,plan){const by=ME.email,cur=SYL||DEF_SYL,b=db.batch(),at=now();plan=plan||'';
  b.set(db.collection('history').doc(),{text:cur.text,seq:cur.seq,plan:cur.plan||'',at,by});b.set(doc('config','syllabus'),{text,seq,plan,at,by});await b.commit();
- useSyllabus({text,seq,plan,at,by});build();SEL=null;DRAFT=null;PE=null;PDIRTY=false;PERR=[];OPENW=new Set();toast(' সিলেবাস publish হয়েছে');await again()}
+ useSyllabus({text,seq,plan,at,by});build();SEL=null;DRAFT=null;PE=null;PDIRTY=false;PERR=[];OPENW=new Set();EDW=new Set();toast(' সিলেবাস publish হয়েছে');await again()}
 
-/* ================= সিলেবাস এডিটর: সপ্তাহ → দিন → বিষয়/টপিক/পৃষ্ঠা ================= */
-let PE=null,PDIRTY=false,PERR=[],OPENW=new Set();
-const DAYN=['শনি','রবি','সোম','মঙ্গল','বুধ','বৃহ','শুক্র'],DTY=[['','অটো (ইউজারের সেটিং)'],['s','পড়ার দিন'],['x','এক্সাম দিন'],['f','ছুটি (Free)']],PGRE=/^\d+(-\d+)?(,\d+(-\d+)?)*$/,rid=()=>Math.random().toString(36).slice(2,7);
-const peFrom=d=>{if(d.plan){try{const o=JSON.parse(d.plan);if(o&&Array.isArray(o.w))return o}catch(e){}}
- const rows={};d.text.trim().split('\n').forEach(r=>{const f=r.split('|');rows[f[0]]=f});
- return{w:d.seq.trim().split(/\s+/).map((k,x)=>{if(k=='R'||k=='M')return{k,id:x};const f=rows[k]||[],it=[];BK.forEach((s,j)=>{const[t,p]=(f[j+1]||'').split('~');if(t)it.push({s,t,p:p||'',d:-1})});return{k:'C',n:+k,it}})}};
+/* ================= Routine Editor ================= */
+let PE=null,PDIRTY=false,PERR=[],OPENW=new Set(),EDW=new Set();
+const Lg=(b,e)=>LANG=='bn'?b:e,PGRE=/^\d+(-\d+)?(,\d+(-\d+)?)*$/,rid=()=>Math.random().toString(36).slice(2,7);
+const peFrom=d=>{let o=null;if(d.plan){try{const p=JSON.parse(d.plan);if(p&&Array.isArray(p.w))o=p}catch(e){}}
+ if(!o){const rows={};d.text.trim().split('\n').forEach(r=>{const f=r.split('|');rows[f[0]]=f});
+  o={w:d.seq.trim().split(/\s+/).map((k,x)=>{if(k=='R'||k=='M')return{k,id:x};const f=rows[k]||[],it=[];BK.forEach((s,j)=>{const[t,p]=(f[j+1]||'').split('~');if(t)it.push({s,t,p:p||'',d:-1})});return{k:'C',n:+k,it}})}}
+ /* অটো আইটেম রুটিনে যে দিনে দেখায়, এডিটরেও সেখানেই */
+ o.w.forEach((w,x)=>(w.it||[]).forEach((it,j)=>{const t=W[x]&&W[x].tasks[j];it._a=t?Math.round((t.day-W[x].st)/864e5):0}));return o};
 const peLegacy=o=>{const seq=[],lines=[],cl=v=>String(v||'').replace(/[|~\r\n]/g,' ').trim();o.w.forEach(w=>{if(w.k=='C'){seq.push(String(w.n));const f=[String(w.n)];BK.forEach(s=>{const i=w.it.find(i=>i.s==s);f.push(i?cl(i.t)+(i.p?'~'+i.p:''):'')});lines.push(f.join('|'))}else seq.push(w.k)});return{text:lines.join('\n'),seq:seq.join(' ')}};
-const peName=w=>w.lb||(w.k=='C'?'Cycle '+bn(w.n):w.k=='R'?'রিভিশন সপ্তাহ':'মডেল টেস্ট সপ্তাহ');
-const peSum=x=>{const w=PE.w[x],c=w.k=='C'?w.it.filter(i=>String(i.t||i.bk||'').trim()).length:0;return`<b>সপ্তাহ ${bn(x+1)}</b><span>${q(peName(w))}</span>${c?`<small>${bn(c)}টি পড়া</small>`:''}${(w.dt&&w.dt.some(v=>v))?'<small>দিন সেট করা</small>':''}`};
-const peItem=(x,j,it)=>`<div class="pit" style="--c:var(${(SUB[it.s]||SUB.b)[0]})"><select data-ef="${x}|${j}|s" aria-label="বিষয়">${BK.map(s=>`<option value="${s}" ${it.s==s?'selected':''}>${q(sn(s))}</option>`).join('')}</select><input data-ef="${x}|${j}|bk" placeholder="বইয়ের নাম" value="${q(it.bk||'')}" maxlength="100"><input data-ef="${x}|${j}|t" placeholder="টপিক / অধ্যায়" value="${q(it.t)}" maxlength="300"><input data-ef="${x}|${j}|p" placeholder="পৃষ্ঠা  3-12,298-304" value="${q(it.p)}" inputmode="text"><select data-ef="${x}|${j}|d" aria-label="দিন"><option value="-1" ${it.d<0||it.d>6?'selected':''}>দিন: অটো</option>${DAYN.map((n,i)=>`<option value="${i}" ${it.d==i?'selected':''}>দিন ${bn(i+1)} (${n})</option>`).join('')}</select><button class="btn" data-adm="irm|${x}.${j}" aria-label="মুছো">✕</button></div>`;
-function weekEd(x){const w=PE.w[x],dt=w.dt||[],C=w.k=='C',bad=pg=>pg&&!PGRE.test(String(pg).replace(/\s/g,''));
- const tools=`<div class="row pwt"><button class="btn" data-adm="wup|${x}">↑ উপরে</button><button class="btn" data-adm="wdn|${x}">↓ নিচে</button><button class="btn" data-adm="wnew|${x}">＋ এর পরে নতুন Cycle</button>${C?`<button class="btn" data-adm="wcp|${x}">কপি করো</button><button class="btn" data-adm="autol|${x}">অটো দিন সাজাও</button>`:''}<button class="btn" data-adm="wrm|${x}" style="color:#d33">সপ্তাহ মুছো</button></div>`;
- const meta=`<div class="pm"><label>সপ্তাহের নাম (ফাঁকা = ডিফল্ট)<input data-ef="${x}|lb" value="${q(w.lb||'')}" maxlength="60" placeholder="${q(peName({k:w.k,n:w.n}))}"></label>${C?`<span class="mu">Cycle নম্বর ${bn(w.n)} (বদলানো যায় না)</span>`:`<span class="mu">${w.k=='R'?'আগের ৪টি Cycle থেকে রিভিশন নিজে তৈরি হয়।':'এই সপ্তাহে মডেল টেস্ট এক্সাম দিনে বসে।'}</span>`}</div>`;
- const days=[...Array(7)].map((_,i)=>{const its=C?w.it.map((it,j)=>[it,j]).filter(([it])=>it.d==i):[];
-  return`<div class="ped"><div class="ph"><b>দিন ${bn(i+1)}</b><small>${DAYN[i]}</small><select data-ef="${x}|dt|${i}" aria-label="দিনের ধরন">${DTY.map(([v,l])=>`<option value="${v}" ${(dt[i]||'')==v?'selected':''}>${l}</option>`).join('')}</select></div>${its.map(([it,j])=>peItem(x,j,it)).join('')}${its.some(([it])=>bad(it.p))?'<p class="warn">পৃষ্ঠার format ঠিক নয়। যেমন: 3-12,298-304</p>':''}${C?`<button class="btn" data-adm="iadd|${x}.${i}">＋ পড়া যোগ করো</button>`:''}${dt[i]=='f'&&its.length?'<p class="warn">এই দিন ছুটি, কিন্তু পড়া বসানো আছে।</p>':''}</div>`}).join('');
- const au=C?w.it.map((it,j)=>[it,j]).filter(([it])=>!(it.d>=0&&it.d<7)):[];
- const auto=C?`<div class="ped pea"><div class="ph"><b>দিন ঠিক করা নেই (অটো)</b><small>ইউজারের সেটিং অনুযায়ী নিজে দিনে বসবে</small></div>${au.map(([it,j])=>peItem(x,j,it)).join('')}${au.some(([it])=>bad(it.p))?'<p class="warn">পৃষ্ঠার format ঠিক নয়। যেমন: 3-12,298-304</p>':''}<button class="btn" data-adm="iadd|${x}.-1">＋ পড়া যোগ করো</button></div>`:'';
- return tools+meta+auto+days}
-const weekCard=(w,x)=>`<details class="pw" data-pw="${x}" ${OPENW.has(x)?'open':''}><summary>${peSum(x)}</summary><div class="pwb">${OPENW.has(x)?weekEd(x):''}</div></details>`;
+const peName=w=>w.lb||(w.k=='C'?t('cycle',bn(w.n)):w.k=='R'?t('revw'):t('mtw'));
+const dayOf=it=>it.d>=0&&it.d<7?it.d:(it._a||0);
+const ranges=it=>it._r||(it._r=String(it.p||'').split(',').map(r=>{const[a,b]=r.split('-');return[a||'',b||a||'']}));
+const opt=(v,l,c)=>`<option value="${v}"${v==c?' selected':''}>${q(l)}</option>`;
+function viewItem(it){const c=SUB[it.s]||SUB.b,r=ranges(it).filter(r=>r[0]||r[1]);
+ return`<article class="tk" style="--c:var(${c[0]})"><div class="tk-h"><div class="ico">${ic(c[1])}</div><div class="tk-t"><small>${sn(it.s)}${it.bk?' · '+q(it.bk):''}</small>${q(it.t||'—')}</div></div>${r.length?`<div class="rg">${r.map(([a,b])=>`<span>${a==b?bn(a):bn(a)+'–'+bn(b)}</span>`).join('')}</div>`:''}</article>`}
+function editItem(x,j,it){const c=SUB[it.s]||SUB.b,k=`${x}|${j}`;
+ return`<article class="tk ed" style="--c:var(${c[0]})"><div class="er"><select data-ef="${k}|s">${BK.map(s=>opt(s,sn(s),it.s)).join('')}</select><button class="btn" data-adm="irm|${x}.${j}">✕</button></div>
+ <input data-ef="${k}|bk" value="${q(it.bk||'')}" maxlength="100" placeholder="${Lg('বইয়ের নাম','Book name')}"><input data-ef="${k}|t" value="${q(it.t)}" maxlength="300" placeholder="${Lg('টপিক','Topic')}">
+ ${ranges(it).map((r,n)=>`<div class="er"><input type="number" min="1" data-ef="${k}|r|${n}|0" value="${q(r[0])}" placeholder="${Lg('পৃষ্ঠা থেকে','Page from')}"><input type="number" min="1" data-ef="${k}|r|${n}|1" value="${q(r[1])}" placeholder="${Lg('পৃষ্ঠা পর্যন্ত','Page to')}"></div>`).join('')}
+ <div class="er"><button class="btn" data-adm="radd|${x}.${j}">＋ ${Lg('পৃষ্ঠা রেঞ্জ','Page range')}</button><select data-ef="${k}|d">${[0,1,2,3,4,5,6].map(i=>opt(i,wdn(ad(W[0].st,i)),dayOf(it))).join('')}</select></div></article>`}
+function weekHtml(w,x){const st=ad(W[0].st,7*x),ed=EDW.has(x),C=w.k=='C',dt=w.dt||[],days=[0,1,2,3,4,5,6].map(i=>ad(st,i)),
+ free=days.map((d,i)=>dt[i]=='f'||(!dt[i]&&S.weekend.includes(d.getDay()))),study=[0,1,2,3,4,5,6].filter(i=>!free[i]),exam=dt.indexOf('x')>=0?dt.indexOf('x'):study[study.length-1];
+ const body=days.map((d,i)=>{const its=C?w.it.map((it,j)=>[it,j]).filter(([it])=>dayOf(it)==i):[];
+  return`<div class="dr"><div class="dl"><b>${bn(d.getDate())}</b><small>${wdn(d)}</small></div><div class="dc">${ed?`<select data-ef="${x}|dt|${i}">${[['',Lg('অটো','Auto')],['s',Lg('পড়ার দিন','Study day')],['x',Lg('এক্সাম দিন','Exam day')],['f',Lg('ছুটি','Free day')]].map(([v,l])=>opt(v,l,dt[i]||'')).join('')}</select>`:''}${free[i]?`<div class="empty">${ic('leaf')} ${t('rest').split(' —')[0]}</div>`:''}${C&&i==exam?`<div class="empty ex">${ic('test')} ${q(peName(w))}</div>`:''}${its.map(([it,j])=>ed?editItem(x,j,it):viewItem(it)).join('')}${ed&&C?`<button class="btn" data-adm="iadd|${x}.${i}">＋ ${Lg('পড়া যোগ করো','Add lesson')}</button>`:''}${!ed&&!its.length&&!free[i]&&!(C&&i==exam)?'<div class="empty">—</div>':''}</div></div>`}).join('');
+ return`<details class="wkc" data-pw="${x}" ${OPENW.has(x)?'open':''}><summary><span class="wn">${bn(x+1)}</span><span class="wt"><b>${q(peName(w))}</b><small>${fd(st)} – ${fd(days[6])}</small></span></summary><div class="wb"><div class="er"><button class="btn${ed?' pri':''}" data-adm="wed|${x}">${ed?Lg('✓ হয়ে গেছে','✓ Done'):Lg('✎ এডিট','✎ Edit')}</button>${ed?`<button class="btn" data-adm="wrm|${x}">${Lg('মুছো','Delete')}</button>`:''}</div>${ed?`<div class="er">${C?`<input type="number" min="1" data-ef="${x}|n" value="${w.n}" placeholder="${Lg('সাইকেল নম্বর','Cycle number')}">`:''}<input data-ef="${x}|lb" value="${q(w.lb||'')}" maxlength="60" placeholder="${Lg('সপ্তাহের নাম (ঐচ্ছিক)','Week name (optional)')}"></div>`:''}${body}</div></details>`}
 function planTab(){if(!PE)PE=peFrom(SYL||DEF_SYL);
- return`<div class="fld"><h3>সিলেবাস এডিটর</h3><p>সপ্তাহ খুলে প্রতিটা দিনে বিষয়, টপিক ও পৃষ্ঠা বসাও। দিনকে পড়ার দিন / এক্সাম / ছুটি করো, নতুন সপ্তাহ যোগ করো, সরাও বা ক্রম বদলাও। শেষে <b>Publish</b> চাপলে সবার routine বদলাবে।</p><p class="mu">দিন ১ = সপ্তাহের প্রথম দিন (ডিফল্টে শনিবার)। যে পড়ায় দিন ঠিক করা নেই, সেটা ইউজারের নিজের সেটিং অনুযায়ী বসে।</p>
- ${PERR.length?`<div class="warn">${PERR.slice(0,8).map(q).join('<br>')}</div>`:''}
- <div class="row"><button class="btn" data-adm="addC">＋ নতুন Cycle সপ্তাহ</button><button class="btn" data-adm="addR">＋ রিভিশন সপ্তাহ</button><button class="btn" data-adm="addM">＋ মডেল টেস্ট সপ্তাহ</button></div>
- <div class="row" style="margin-top:8px"><button class="btn pri" data-adm="ppub">Publish (${bn(PE.w.length)}টি সপ্তাহ)</button><button class="btn" data-adm="pdisc">বাতিল / আবার লোড</button>${PDIRTY?'<span class="mu" style="margin:0">● সেভ করা হয়নি</span>':''}</div></div><div class="pe">${PE.w.map(weekCard).join('')}</div>`}
-const peRefresh=x=>{const d=document.querySelector(`details[data-pw="${x}"]`);if(!d)return;d.querySelector('.pwb').innerHTML=weekEd(x);d.querySelector('summary').innerHTML=peSum(x)};
+ return`<div class="redit"><h2>${Lg('রুটিন এডিটর','Routine Editor')}</h2>${PERR.length?`<div class="warn">${PERR.slice(0,8).map(q).join('<br>')}</div>`:''}
+ <div class="er pbar"><button class="btn pri" data-adm="ppub">Publish</button><button class="btn" data-adm="pdisc">${Lg('বাতিল','Discard')}</button></div>${PE.w.map(weekHtml).join('')}
+ <button class="btn pri plus" data-adm="addC">＋ ${Lg('নতুন সাইকেল','New cycle')}</button><div class="er"><button class="btn" data-adm="addR">＋ ${Lg('রিভিশন সপ্তাহ','Revision week')}</button><button class="btn" data-adm="addM">＋ ${Lg('মডেল টেস্ট','Model test')}</button></div></div>`}
 const peSet=(pf,val,commit)=>{if(!PE)return;const a=pf.split('|'),x=+a[0],w=PE.w[x];if(!w)return;PDIRTY=true;
- if(a[1]=='lb'){w.lb=val.slice(0,60);if(!w.lb)delete w.lb;if(commit){const s=document.querySelector(`details[data-pw="${x}"] summary`);s&&(s.innerHTML=peSum(x))}return}
- if(a[1]=='dt'){const i=+a[2];w.dt=w.dt||Array(7).fill('');w.dt[i]=val;if(w.dt.every(v=>!v))delete w.dt;if(commit)peRefresh(x);return}
- const it=w.it&&w.it[+a[1]];if(!it)return;if(a[2]=='d')it.d=+val;else it[a[2]]=val;if(commit&&(a[2]=='d'||a[2]=='s'))peRefresh(x);else if(commit&&a[2]=='t'){const s=document.querySelector(`details[data-pw="${x}"] summary`);s&&(s.innerHTML=peSum(x))}};
-const newC=at=>{const n=Math.max(0,...PE.w.filter(w=>w.k=='C').map(w=>w.n))+1;return{k:'C',n,it:BK.map(s=>({s,t:'',p:'',d:-1,id:rid()}))}};
-const peOpen=i=>{OPENW=new Set(i==null?[]:[i]);PDIRTY=true;redraw()};
+ if(a[1]=='lb')w.lb=val.slice(0,60);else if(a[1]=='n')w.n=Math.max(1,Math.floor(+val)||1);
+ else if(a[1]=='dt'){w.dt=w.dt||Array(7).fill('');w.dt[+a[2]]=val}
+ else{const it=w.it&&w.it[+a[1]];if(!it)return;if(a[2]=='d')it.d=+val;else if(a[2]=='r'){const r=ranges(it);r[+a[3]][+a[4]]=val;it.p=r.map(([f,o])=>f&&o&&f!=o?f+'-'+o:f||o).filter(Boolean).join(',')}else it[a[2]]=val}
+ if(commit&&['dt','d','s','n','lb'].some(k=>a[1]==k||a[2]==k))redraw()};
+/* নতুন সাইকেল: আগের সাইকেলের বিষয়, বই ও দিন; টপিক-পৃষ্ঠা ফাঁকা */
+const newC=()=>{const cs=PE.w.filter(w=>w.k=='C'),last=cs[cs.length-1],n=Math.max(0,...cs.map(w=>w.n))+1;
+ return{k:'C',n,it:(last?last.it:BK.map(s=>({s}))).map((i,j)=>({s:i.s,bk:i.bk||'',t:'',p:'',d:last?dayOf(i):j,id:rid()})),dt:last&&last.dt?last.dt.slice():undefined}};
+const addW=w=>{PE.w.push(w);const x=PE.w.length-1;OPENW.add(x);EDW.add(x);PDIRTY=true;redraw()};
 document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset.ef;if(f)peSet(f,e.target.value,false)});
 document.addEventListener('change',e=>{const f=e.target.dataset&&e.target.dataset.ef;if(f)peSet(f,e.target.value,true)});
-document.addEventListener('toggle',e=>{const d=e.target;if(!d.dataset||d.dataset.pw==null||!PE)return;const x=+d.dataset.pw;if(d.open){OPENW.add(x);if(!d.querySelector('.pwb').children.length)d.querySelector('.pwb').innerHTML=weekEd(x)}else OPENW.delete(x)},true);
+document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.pw!=null)d.open?OPENW.add(+d.dataset.pw):OPENW.delete(+d.dataset.pw)},true);
 addEventListener('beforeunload',e=>{if(PDIRTY){e.preventDefault();e.returnValue=''}});
 
 const ACT={
@@ -233,21 +240,16 @@ const ACT={
  perm:id=>{TAB='perm';PD=null;loadPerm(id)},
  cfgdl:async()=>{const ps=await db.collection('perms').get();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:CFG,perms:Object.fromEntries(ps.docs.map(d=>[d.id,d.data()])),at:now()},null,1)],{type:'application/json'}));a.download='bcs-settings-backup.json';a.click()}};
 Object.assign(ACT,{
- addC:()=>{PE.w.push(newC());peOpen(PE.w.length-1)},
- addR:()=>{PE.w.push({k:'R',id:'n'+rid()});peOpen(PE.w.length-1)},
- addM:()=>{PE.w.push({k:'M',id:'n'+rid()});peOpen(PE.w.length-1)},
- wnew:x=>{x=+x;PE.w.splice(x+1,0,newC());peOpen(x+1)},
- wcp:x=>{x=+x;const w=JSON.parse(JSON.stringify(PE.w[x]));w.n=newC().n;w.it.forEach(i=>i.id=rid());delete w.lb;PE.w.splice(x+1,0,w);peOpen(x+1)},
- wup:x=>{x=+x;if(x<1)return;[PE.w[x-1],PE.w[x]]=[PE.w[x],PE.w[x-1]];peOpen(x-1)},
- wdn:x=>{x=+x;if(x>=PE.w.length-1)return;[PE.w[x+1],PE.w[x]]=[PE.w[x],PE.w[x+1]];peOpen(x+1)},
- wrm:x=>{x=+x;const w=PE.w[x];if(PE.w.length<2)return toast(' অন্তত একটি সপ্তাহ রাখতে হবে');if(!confirm(peName(w)+' মুছবে? এই সপ্তাহের পড়া সবার routine থেকে সরে যাবে।'))return;PE.w.splice(x,1);peOpen(Math.min(x,PE.w.length-1))},
- iadd:a=>{const[x,d]=a.split('.').map(Number),w=PE.w[x];w.it.push({s:BK.find(s=>!w.it.some(i=>i.s==s))||'b',t:'',p:'',d,id:rid()});PDIRTY=true;peRefresh(x)},
- irm:a=>{const[x,j]=a.split('.').map(Number),it=PE.w[x].it[j];if(it&&(it.t||it.p||it.bk)&&!confirm('এই পড়াটা মুছবে?'))return;PE.w[x].it.splice(j,1);PDIRTY=true;peRefresh(x)},
- autol:x=>{x=+x;const w=PE.w[x],dt=w.dt||[],fr=i=>dt[i]=='f'||(!dt[i]&&i==6),st=[0,1,2,3,4,5,6].filter(i=>!fr(i)),xi=dt.indexOf('x'),ex=xi>=0?xi:st[st.length-1],wk=st.filter(i=>i!=ex),wd=wk.length?wk:st;if(!wd.length||!w.it.length)return;w.it.forEach((it,j)=>it.d=wd[Math.floor(j*wd.length/w.it.length)]);PDIRTY=true;peRefresh(x)},
- pdisc:()=>{if(PDIRTY&&!confirm('সব অসেভ পরিবর্তন বাদ যাবে। নিশ্চিত?'))return;PE=null;PDIRTY=false;PERR=[];OPENW=new Set();redraw()},
- ppub:async()=>{const o=JSON.parse(JSON.stringify(PE)),er=[],ns=new Set();let cyc=0,drop=0;
+   addC:()=>addW(newC()),addR:()=>addW({k:'R',id:'n'+rid()}),addM:()=>addW({k:'M',id:'n'+rid()}),
+  wed:x=>{x=+x;EDW.has(x)?EDW.delete(x):EDW.add(x);OPENW.add(x);redraw()},
+  wrm:x=>{x=+x;if(PE.w.length<2||!confirm(Lg('এই সপ্তাহ মুছবে?','Delete this week?')))return;PE.w.splice(x,1);EDW.clear();OPENW.clear();PDIRTY=true;redraw()},
+  iadd:a=>{const[x,d]=a.split('.').map(Number),w=PE.w[x];w.it.push({s:BK.find(s=>!w.it.some(i=>i.s==s))||'b',t:'',p:'',bk:'',d,id:rid()});PDIRTY=true;redraw()},
+  radd:a=>{const[x,j]=a.split('.').map(Number);ranges(PE.w[x].it[j]).push(['','']);redraw()},
+  irm:a=>{const[x,j]=a.split('.').map(Number),it=PE.w[x].it[j];if((it.t||it.p)&&!confirm(Lg('এই পড়াটা মুছবে?','Delete this lesson?')))return;PE.w[x].it.splice(j,1);PDIRTY=true;redraw()},
+  pdisc:()=>{if(PDIRTY&&!confirm(Lg('সব অসেভ পরিবর্তন বাদ যাবে?','Discard all unsaved changes?')))return;PE=null;PDIRTY=false;PERR=[];OPENW=new Set();EDW=new Set();redraw()},
+ppub:async()=>{const o=JSON.parse(JSON.stringify(PE)),er=[],ns=new Set();let cyc=0,drop=0;
   o.w.forEach((w,x)=>{const nm='সপ্তাহ '+bn(x+1)+' ('+peName(w)+')';
-   if(w.k=='C'){cyc++;if(ns.has(w.n))er.push(nm+': Cycle নম্বর দুইবার আছে');ns.add(w.n);const n0=w.it.length;w.it.forEach(i=>{i.bk=String(i.bk||'').trim().slice(0,100);if(!String(i.t||'').trim())i.t=i.bk});w.it=w.it.filter(i=>String(i.t||'').trim());drop+=n0-w.it.length;
+   if(w.k=='C'){cyc++;if(ns.has(w.n))er.push(nm+': Cycle নম্বর দুইবার আছে');ns.add(w.n);const n0=w.it.length;w.it.forEach(i=>{delete i._a;delete i._r;i.bk=String(i.bk||'').trim().slice(0,100);if(!String(i.t||'').trim()&&i.p)i.t=i.bk||sn(i.s)});w.it=w.it.filter(i=>String(i.t||'').trim());drop+=n0-w.it.length;
     if(!w.it.length)er.push(nm+': অন্তত একটি পড়া (টপিক সহ) দাও, অথবা সপ্তাহটা মুছে দাও');
     w.it.forEach(i=>{i.t=String(i.t).trim().slice(0,300);i.p=String(i.p||'').replace(/\s/g,'');i.d=Number.isInteger(+i.d)&&+i.d>=0&&+i.d<7?+i.d:-1;
      if(i.p&&!PGRE.test(i.p))er.push(nm+': পৃষ্ঠার format ঠিক নয় — '+i.p);else if(i.p&&i.p.split(',').some(r=>{const[a,b]=r.split('-').map(Number);return b<a}))er.push(nm+': পৃষ্ঠার রেঞ্জ উল্টো — '+i.p)})}
@@ -258,7 +260,6 @@ Object.assign(ACT,{
   const leg=peLegacy(o),js=JSON.stringify(o);if(js.length>700000)return toast(' সিলেবাস অনেক বড় হয়ে গেছে');
   if(confirm('সব ইউজারের routine বদলে যাবে'+(drop?' ('+bn(drop)+'টি ফাঁকা পড়া বাদ যাবে)':'')+'। Publish করবে?'))await publish(leg.text,leg.seq,js)}
 });
-(()=>{const s=document.createElement('style');s.textContent=`.pe .pw{border:1px solid var(--ln);border-radius:14px;background:var(--card);margin:8px 0;overflow:hidden}.pw>summary{padding:12px 14px;cursor:pointer;list-style:none;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.pw>summary::-webkit-details-marker{display:none}.pw>summary small{color:var(--mu);font-size:12px;background:var(--chip);padding:2px 8px;border-radius:99px}.pw[open]>summary{border-bottom:1px solid var(--ln)}.pwb{padding:6px 12px 14px}.pwt{margin:8px 0}.pwt .btn,.ped .btn{padding:6px 11px;font-size:13px}.pm{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin:6px 0 10px}.pm label{display:grid;gap:4px;font-size:13px;color:var(--mu);flex:1;min-width:200px}.ped{border-top:1px dashed var(--ln);padding:10px 0}.pea{background:var(--chip);border-radius:12px;padding:10px;border-top:0;margin-bottom:6px}.ph{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}.ph small{color:var(--mu)}.ph select{margin-left:auto;width:auto!important}.pit{display:grid;grid-template-columns:140px 1fr 1.4fr 140px 140px auto;gap:6px;margin:6px 0;border-left:4px solid var(--c,var(--br));padding-left:8px}.pe input,.pe select{padding:8px 10px;border:1px solid var(--ln);border-radius:10px;background:var(--bg);min-width:0;width:100%}@media(max-width:760px){.pit{grid-template-columns:1fr 1fr}.pit input[data-ef$="|t"]{grid-column:1/-1}}`;document.head.appendChild(s)})();
 document.addEventListener('click',e=>{const b=e.target.closest('[data-adm]');if(!b)return;const[a,id]=b.dataset.adm.split('|');Promise.resolve(ACT[a](id)).catch(x=>toast(' '+(x.code||x.message)))});
 document.addEventListener('input',e=>{if(e.target.id=='afind'){FIND=e.target.value;$('#alist').innerHTML=userList()}});
 document.addEventListener('change',async e=>{if(e.target.id!='sylfile'||!e.target.files[0])return;DRAFT=parseSyllabus(await e.target.files[0].text());e.target.blur();redraw()});
@@ -268,5 +269,159 @@ document.addEventListener('change',async e=>{const t=e.target;
  if(t.id=='pdbulk'&&t.value){PERMS.forEach(([k])=>PD[k]=t.value=='1');redraw();return}
  if(t.id=='pubulk'&&t.value){PU=PU||{};PERMS.forEach(([k])=>{if(t.value=='x')delete PU[k];else PU[k]=t.value=='1'});redraw();return}
  if(t.id=='cfgfile'&&t.files[0]){try{const o=JSON.parse(await t.files[0].text());if(!o.app||typeof o.app!='object')throw 0;if(!confirm('ব্যাকআপ থেকে সেটিংস ফিরিয়ে আনবে?'))return;const b=db.batch();b.set(doc('config','app'),o.app);Object.entries(o.perms||{}).forEach(([id,v])=>b.set(doc('perms',id),v));await b.commit();Object.assign(CFG,o.app);toast(' ফিরিয়ে আনা হয়েছে');redraw()}catch(x){toast(' ফাইলটা ঠিক নেই')}}});
+(()=>{const s=document.createElement('style');s.textContent=`.redit input,.redit select{padding:8px 10px;border:1px solid var(--ln);border-radius:10px;background:var(--bg);color:inherit;width:100%;min-width:0}.redit .er{display:flex;gap:6px;margin:6px 0;align-items:center}.redit .er .btn{flex:none}.redit .tk.ed{display:grid;gap:6px}.redit .tk.ed .er{margin:0}.redit .dc{min-width:0}.redit .plus{width:100%;margin:12px 0 0;justify-content:center}.rg{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.rg span{background:var(--chip);border-radius:8px;padding:3px 9px;font-size:13px}`;document.head.appendChild(s)})();
+/* ---- English মোডে অ্যাডমিন/লগইন লেখা ---- */
+const EN=Object.entries(Object.fromEntries(`লোড হয়নি=failed to load
+ইন্টারনেট চেক করে reload দাও। প্রথমবার হলে setup BAT ফাইলটা চালাও।=Check the internet and reload. On first use, run the setup BAT file.
+সেভ হয়নি:=Not saved:
+লগ আউট=Log out
+প্রবেশ করা যাচ্ছে না=Cannot sign in
+নতুন রেজিস্ট্রেশন বন্ধ অথবা তোমার অনুমতি নেই। অ্যাডমিনকে জানাও।=Sign-up is closed or you lack permission. Contact the admin.
+ইন্টারনেট চেক করে reload দাও।=Check the internet and reload.
+তোমার data আনা হচ্ছে…=Loading your data…
+অ্যাকাউন্ট ব্লক করা হয়েছে=Account blocked
+অ্যাডমিনের সাথে যোগাযোগ করো।=Contact the admin.
+বুঝেছি=Got it
+তোমার অ্যাকাউন্ট, অগ্রগতি ও key সব চিরতরে মুছে যাবে। আর ফেরানো যাবে না। এগোবে?=Your account, progress and keys will be deleted forever. Continue?
+দিয়ে নিশ্চিত করা হয়নি=: not confirmed
+শেষবার জিজ্ঞেস করছি — সত্যিই ডিলিট করবে?=Last check: really delete?
+ডিলিট শেষ হয়নি=Deletion not finished
+আবার চেষ্টা করো=Try again
+অ্যাকাউন্ট ডিলিট হয়ে গেছে=Account deleted
+তোমার সব তথ্য মুছে ফেলা হয়েছে।=All your data was removed.
+এটা অন্য কেউ গুরুত্বপূর্ণ করেছেন — তুমি তুলে নিতে পারবে না=Someone else marked this; you cannot remove it
+গুরুত্বপূর্ণ মার্ক সরানো হয়েছে=Important mark removed
+সবার জন্য গুরুত্বপূর্ণ মার্ক হলো=Marked important for everyone
+অ্যাডমিন=Admin
+শেষ এসেছে=last seen
+পৃষ্ঠা=pages
+বিস্তারিত=Details
+অনুমতি=Permissions
+সরাও=Remove
+বানাও=Make
+কোনো ইউজার নেই=No users
+বর্তমান সিলেবাস=Current syllabus
+আপডেট:=Updated:
+বিল্ট-ইন সিলেবাস=Built-in syllabus
+টি Cycle পাওয়া গেছে।= cycles found.
+টি Cycle= cycles
+ডাউনলোড=Download
+নতুন সিলেবাস আপলোড=Upload new syllabus
+ওপরের CSV ডাউনলোড করে Excel-এ এডিট করো, তারপর=Download the CSV above, edit it in Excel, save as
+হিসেবে সেভ করে এখানে দাও। পৃষ্ঠা [3-12,298-304] এভাবে bracket-এর ভেতরে রাখো।=and upload it here. Keep pages in brackets like [3-12,298-304].
+সপ্তাহের ক্রম (R = রিভিশন, M = মডেল টেস্ট)=Week order (R = revision, M = model test)
+সবার জন্য Publish করো=Publish for everyone
+আগের ভার্সন=Previous versions
+ফিরিয়ে আনো=Restore
+এখনো কিছু নেই=Nothing yet
+লোড হচ্ছে…=Loading…
+সিলেবাস CSV=Syllabus CSV
+সেটিংস=Settings
+ইউজার=Users
+মোট=Total
+আজ সক্রিয়=Active today
+ব্লক=Blocked
+নাম বা email খোঁজো=Search name or email
+ইউজার লিস্ট CSV=User list CSV
+শুরুর তারিখ বদলানো=Change start date
+সাপ্তাহিক ছুটি বদলানো=Change weekly holiday
+কোন দিন কোন বিষয় — সাজানো=Arrange subjects by day
+নাম বদলানো=Change name
+ব্যাকআপ নামানো=Download backup
+নিজের অগ্রগতি মুছে ফেলা=Reset own progress
+নিজের অ্যাকাউন্ট ডিলিট=Delete own account
+নিজের API key বসানো=Set own API key
+নিউজ কর্নার দেখা=View news corner
+খবর গুরুত্বপূর্ণ মার্ক করা=Mark news important
+লিডারবোর্ড দেখা=View leaderboard
+অনুমতি আছে=Allowed
+বন্ধ=Off
+ডিফল্ট (=Default (
+আছে=on
+সবার জন্য ডিফল্ট=Default for everyone
+যার আলাদা অনুমতি দেওয়া নেই, সে এটাই মানবে। অ্যাডমিনদের কিছুই আটকায় না।=Applies to users without their own setting. Admins are never restricted.
+সবগুলো একসাথে…=All at once…
+সব অনুমতি দাও=Allow all
+সব বন্ধ করো=Turn all off
+ডিফল্ট সেভ করো=Save defaults
+আলাদা ইউজার=Individual user
+একজনের জন্য আলাদা করে অনুমতি দাও বা আটকাও।=Allow or block for one user.
+ইউজার বাছো…=Choose a user…
+সব ডিফল্টে ফেরাও=Reset all to default
+এই ইউজারের জন্য সেভ করো=Save for this user
+সবার আলাদা অনুমতি মুছে ফেলো=Clear all individual permissions
+সবার ব্যক্তিগত বদল মুছে সবাইকে ডিফল্টে আনবে।=Puts everyone back on the defaults.
+সবাইকে ডিফল্টে আনো=Reset everyone
+নোটিশ (শুধু ড্যাশবোর্ডে)=Notice (dashboard only)
+ছোট হলে এক লাইনে দেখাবে, বড় হলে নিউজ বারের মতো স্ক্রল করবে — ট্যাপ করলে পুরোটা খুলে যাবে।=Short notices show on one line; long ones scroll. Tap to expand.
+নোটিশ লেখো (খালি রাখলে কিছু দেখাবে না)=Write a notice (empty shows nothing)
+কতদিন দেখাবে=Show for
+আগের মেয়াদই থাকুক=Keep current expiry
+যতক্ষণ না মুছি=Until removed
+দিন= days
+কীভাবে দেখাবে=Display mode
+চালু থাকা পর্যন্ত প্রতিবার=Every time while active
+প্রত্যেককে একবার=Once per user
+এখন:=Now:
+চালু, শেষ হবে=Active, ends
+মেয়াদ শেষ=Expired
+চালু, মেয়াদ নেই=Active, no expiry
+কোনো নোটিশ নেই=No notice
+একবার-মোড=once mode
+সবাইকে আবার নতুন করে দেখাও=Show again to everyone
+নোটিশ সেভ করো=Save notice
+নোটিশ মুছে দাও=Delete notice
+নতুন ইউজারের ডিফল্ট=New user defaults
+শুধু যারা নতুন যোগ দেবে তাদের জন্য। যারা আগে থেকে আছে তাদের সেটিং বদলাবে না।=Only for new users. Existing users are unchanged.
+শুরুর তারিখ=Start date
+সাপ্তাহিক ছুটি=Weekly holiday
+নতুন রেজিস্ট্রেশন চালু=New sign-ups open
+সব সেটিংস ব্যাকআপ=Back up all settings
+নোটিশ, ডিফল্ট ও সবার অনুমতি একটা ফাইলে নামাও; পরে আবার ফিরিয়ে আনা যাবে।=Download notice, defaults and permissions in one file to restore later.
+ব্যাকআপ নামাও (JSON)=Download backup (JSON)
+রিস্টোর করো=Restore
+প্রথম লাইনে header (cycle,bangla,...) নেই=Header row (cycle,bangla,...) is missing
+লাইন=Line
+নম্বর ভুল বা দুইবার আছে=number is wrong or repeated
+পৃষ্ঠা ভুল:=Bad pages:
+কোনো বিষয় নেই=No subject
+কোনো Cycle পাওয়া যায়নি=No cycle found
+সিলেবাস publish হয়েছে=Syllabus published
+এই ইউজারের board data নেই=No board data for this user
+ইউজারকে block করবে?=Block this user?
+এই ইউজারকে admin বানাবে?=Make this user an admin?
+এই ইউজারের সব progress মুছবে?=Delete all progress of this user?
+ইউজারের সব data মুছবে? (আবার ঢোকা বন্ধ করতে আগে Block করো)=Delete all data of this user? (Block first to stop re-entry)
+ক্রম ঠিক করো —=Fix the order:
+অচেনা:=Unknown:
+বাদ পড়েছে:=Missing:
+সব ইউজারের routine বদলে যাবে=Every user's routine will change
+এবং এডিটরে করা দিন-ভিত্তিক প্ল্যান মুছে যাবে (History থেকে ফেরানো যাবে)=and the day plan from the editor will be removed (restorable from history)
+করবে?=Continue?
+এই ভার্সন ফিরিয়ে আনবে?=Restore this version?
+নোটিশ সেভ হয়েছে=Notice saved
+নোটিশ মুছে দেবে?=Delete the notice?
+নোটিশ মুছে গেছে=Notice deleted
+৬টির বেশি ছুটি হয় না=At most 6 holidays
+ডিফল্ট অনুমতি সেভ হয়েছে=Default permissions saved
+সেভ হয়েছে=Saved
+সবার আলাদা অনুমতি মুছে যাবে। নিশ্চিত?=All individual permissions will be cleared. Sure?
+সবাই এখন ডিফল্টে=Everyone is on defaults
+ব্যাকআপ থেকে সেটিংস ফিরিয়ে আনবে?=Restore settings from backup?
+ফিরিয়ে আনা হয়েছে=Restored
+ফাইলটা ঠিক নেই=Invalid file
+সপ্তাহ=Week
+Cycle নম্বর দুইবার আছে=Duplicate cycle number
+অন্তত একটি পড়া (টপিক সহ) দাও, অথবা সপ্তাহটা মুছে দাও=add at least one lesson with a topic, or delete the week
+পৃষ্ঠার format ঠিক নয়=Bad page format
+পৃষ্ঠার রেঞ্জ উল্টো=Page range is reversed
+এর আগে অন্তত একটি Cycle সপ্তাহ লাগবে=needs a cycle week before it
+কমপক্ষে একটি Cycle সপ্তাহ লাগবে=At least one cycle week is needed
+সিলেবাস অনেক বড় হয়ে গেছে=The syllabus is too large
+টি ফাঁকা পড়া বাদ যাবে= empty lessons will be dropped`.split('\n').map(l=>l.split('=')))).sort((a,b)=>b[0].length-a[0].length);
+const tr=s=>LANG!='en'||!/[\u0980-\u09ff]/.test(s)?s:EN.reduce((r,[b,e])=>r.split(b).join(e),String(s));
+const fix=n=>{if(n.nodeType==3){const v=tr(n.data);if(v!==n.data)n.data=v;return}if(n.nodeType!=1||n.matches('textarea,.redit'))return;if(n.placeholder){const v=tr(n.placeholder);if(v!==n.placeholder)n.placeholder=v}n.childNodes.forEach(fix)};
+new MutationObserver(ms=>{if(LANG!='en')return;ms.forEach(m=>{const el=m.target.nodeType==3?m.target.parentElement:m.target;if(!el||!(el.closest('#gate,#toast')||V=='admin'||el.id=='gate'||m.target===document.body))return;m.type=='childList'?m.addedNodes.forEach(n=>{if(m.target!==document.body||n.id=='gate')fix(n)}):fix(m.target)})}).observe(document.body,{childList:true,subtree:true,characterData:true});
+const ask=window.confirm.bind(window);window.confirm=m=>ask(tr(m));
 window._syl=parseSyllabus;
 })();
