@@ -7,8 +7,8 @@ firebase.initializeApp(window.FB);
 const auth=firebase.auth(),db=firebase.firestore(),now=()=>Date.now(),doc=(c,id)=>db.collection(c).doc(id);
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 let ME=null,OWNER=false,ADMIN=false,READY=false,CFG={notice:'',signups:true,start:'2026-06-12'},timer=0,dirty=false,SENT=0,SEEN=0,ROWS=[],SYL=null,unsub=[],PERM_ME={},NBO=false,NSHOW='',NSEENT=0,KT=0;
-const defaults=()=>({id:ME.uid,log:{},name:(ME.displayName||'').slice(0,40),start:CFG.start,weekend:(CFG.dweekend&&CFG.dweekend.length?CFG.dweekend.slice():[5]),off:{},done:{},theme:S.theme||'',sc:S.sc||false,dm:{}});
-const applyState=st=>{Object.assign(S,defaults(),st||{},{id:ME.uid});build();document.documentElement.dataset.theme=S.theme;scx()};
+const defaults=()=>({id:ME.uid,log:{},name:(ME.displayName||'').slice(0,40),start:CFG.start,weekend:(CFG.dweekend&&CFG.dweekend.length?CFG.dweekend.slice():[5]),off:{},done:{},theme:S.theme||'',sc:S.sc||false,dm:{},lang:S.lang||LANG,goal:S.goal||10,focus:S.focus||{}});
+const applyState=st=>{Object.assign(S,defaults(),st||{},{id:ME.uid});build();applyTheme();syncLang();scx()};
 const typing=()=>/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement||{}).tagName);
 const refresh=()=>{if(READY&&!typing()&&V!='admin')redraw()};
 
@@ -17,7 +17,7 @@ function flush(){clearTimeout(timer);if(!dirty||!ME||!READY)return Promise.resol
  const st=JSON.parse(JSON.stringify(S)),b=db.batch();SENT=now();
  b.set(doc('progress',ME.uid),{state:st,summary:summary(),at:SENT});
  b.set(doc('board',ME.uid),{n:(st.name||ME.displayName||'User').slice(0,40),done:st.done,log:st.log,at:now()});
- return b.commit().catch(e=>{console.error(e);toast('⚠️ সেভ হয়নি: '+e.code)})}
+ return b.commit().catch(e=>{console.error(e);toast(' সেভ হয়নি: '+e.code)})}
 window.onProgressChange=()=>{if(!READY)return;dirty=true;clearTimeout(timer);timer=setTimeout(flush,1200)};
 addEventListener('pagehide',flush);document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
 
@@ -31,8 +31,9 @@ function useSyllabus(d){SYL=d;try{d?setSyllabus(d.text,d.seq):setSyllabus(DEF_SY
 
 /* ---- লগইন ---- */
 const inApp=/FBAN|FBAV|Instagram|; wv\)/.test(navigator.userAgent);
-function loginScreen(msg){gate(`<h1>📚 BCS ট্র্যাকার</h1><p class="mu">তোমার পড়ার অগ্রগতি সেভ রাখতে Google দিয়ে লগ ইন করো।</p>${inApp?'<p>⚠️ অ্যাপের ভেতরের browser-এ Google login চলে না। Chrome-এ খোলো।</p>':''}${msg?`<p>⚠️ ${q(msg)}</p>`:''}<button class="btn" id="glogin">Google দিয়ে লগ ইন</button>`);
- $('#glogin').onclick=()=>{const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});auth.signInWithPopup(p).catch(e=>loginScreen(e.code=='auth/unauthorized-domain'?'এই domain টা Firebase-এ authorized না। setup আবার চালাও।':e.message))}}
+function loginScreen(msg){gate(`<div class="lg">${ic('logo')}<h1>${t('lt')}</h1><p class="mu">${t('lsub')}</p>${inApp?`<p class="warn">${t('inapp')}</p>`:''}${msg?`<p class="warn">${q(msg)}</p>`:''}<button class="btn pri" id="glogin">${ic('user')}${t('lbtn')}</button><div class="seg"><button data-lang="bn" class="${LANG=='bn'?'on':''}">বাংলা</button><button data-lang="en" class="${LANG=='en'?'on':''}">English</button></div></div>`);
+ $('#glogin').onclick=()=>{const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});auth.signInWithPopup(p).catch(e=>loginScreen(e.code=='auth/unauthorized-domain'?'Unauthorized domain - run setup again.':e.message))}}
+window.relogin=()=>loginScreen();
 const out=()=>flush().then(()=>auth.signOut()).then(()=>db.terminate()).then(()=>db.clearPersistence()).catch(()=>{}).then(()=>location.reload());
 const stop=(h)=>{READY=false;dirty=false;unsub.forEach(f=>f());unsub=[];gate(h+'<button class="btn" id="gout">লগ আউট</button>');$('#gout').onclick=()=>auth.signOut().then(()=>location.reload())};
 
@@ -40,7 +41,7 @@ auth.onAuthStateChanged(u=>{if(!u){ME=null;return loginScreen()}ME=u;start().cat
 
 async function start(){
  gate('<p>তোমার data আনা হচ্ছে…</p>');
- const bl=await doc('blocked',ME.uid).get();if(bl.exists)return stop('<h2>🚫 অ্যাকাউন্ট ব্লক করা হয়েছে</h2><p>অ্যাডমিনের সাথে যোগাযোগ করো।</p>');
+ const bl=await doc('blocked',ME.uid).get();if(bl.exists)return stop('<h2> অ্যাকাউন্ট ব্লক করা হয়েছে</h2><p>অ্যাডমিনের সাথে যোগাযোগ করো।</p>');
  const ur=doc('users',ME.uid),prof={name:(ME.displayName||'').slice(0,60),email:ME.email||'',photo:ME.photoURL||'',lastSeen:now()};
  const us=await ur.get();if(us.exists)await ur.update(prof);else await ur.set({...prof,createdAt:now()});
  OWNER=await doc('config','owner').get().then(()=>true,()=>false);
@@ -56,7 +57,7 @@ async function start(){
    if(first){first=false;ok()}else refresh()},no))});
  READY=true;
  unsub.push(db.collection('board').onSnapshot(s=>{ROWS=s.docs.map(d=>clean(d.id,d.data()));BOARD={rows:ROWS};if(V=='dash'||V=='lb')refresh()},()=>{}));
- unsub.push(doc('blocked',ME.uid).onSnapshot(s=>{if(s.exists)stop('<h2>🚫 অ্যাকাউন্ট ব্লক করা হয়েছে</h2>')},()=>{}));
+ unsub.push(doc('blocked',ME.uid).onSnapshot(s=>{if(s.exists)stop('<h2> অ্যাকাউন্ট ব্লক করা হয়েছে</h2>')},()=>{}));
  unsub.push(ur.onSnapshot(s=>{if(!s.exists&&!s.metadata.fromCache)out()},()=>{}));
  unsub.push(doc('config','app').onSnapshot(s=>{Object.assign(CFG,s.data()||{});refresh()},()=>{}));
  unsub.push(doc('perms',ME.uid).onSnapshot(s=>{PERM_ME=s.data()||{};applyPerms();refresh()},()=>{}));
@@ -73,7 +74,7 @@ window.nbseen=()=>{const id=String(CFG.nid||'');if(CFG.nmode=='once'&&S.nseen!=i
 window.noticeBar=()=>{const t=String(CFG.notice||'').trim();if(!t||V!='dash')return'';if(CFG.nexp&&now()>CFG.nexp)return'';
  const once=CFG.nmode=='once',id=String(CFG.nid||'');
  if(once){if(S.nseen==id&&NSHOW!=id)return'';NSHOW=id;if(!NSEENT)NSEENT=setTimeout(()=>{NSEENT=0;if(NSHOW==id&&S.nseen!=id){S.nseen=id;save()}},12000)}
- return`<div class="nbar rise${NBO?' open':''}"><span class="ni">📢</span><div class="nm"><span>${q(t)}</span></div>${once?'<button class="nx" data-nbx="1" aria-label="বুঝেছি">✕</button>':'<span class="ncv">⌄</span>'}</div>`};
+ return`<div class="nbar rise${NBO?' open':''}"><span class="ni"></span><div class="nm"><span>${q(t)}</span></div>${once?'<button class="nx" data-nbx="1" aria-label="বুঝেছি"></button>':'<span class="ncv">⌄</span>'}</div>`};
 window.nbfit=()=>{document.querySelectorAll('.nbar .nm').forEach(n=>{const sp=n.firstElementChild;if(!sp)return;sp.classList.remove('mq');if(n.parentElement.classList.contains('open'))return;const w=sp.scrollWidth,c=n.clientWidth;if(w>c+2){sp.classList.add('mq');sp.style.setProperty('--nd',Math.max(10,Math.round((w+c)/60))+'s')}})};
 document.addEventListener('click',e=>{const x=e.target.closest('[data-nbx]');if(x){S.nseen=String(CFG.nid||'');NSHOW='';save();redraw();return}const b=e.target.closest('.nbar');if(b){NBO=!NBO;b.classList.toggle('open',NBO);nbfit()}});
 
@@ -84,7 +85,7 @@ const keysSave=g=>{clearTimeout(KT);KT=setTimeout(()=>{if(!ME||!READY)return;doc
 window.deleteAccount=async()=>{
  if(!confirm('তোমার অ্যাকাউন্ট, অগ্রগতি ও key সব চিরতরে মুছে যাবে। আর ফেরানো যাবে না। এগোবে?'))return;
  const u=auth.currentUser;if(!u)return;
- try{await u.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider())}catch(e){return toast('⚠️ Google দিয়ে নিশ্চিত করা হয়নি')}
+ try{await u.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider())}catch(e){return toast(' Google দিয়ে নিশ্চিত করা হয়নি')}
  if(!confirm('শেষবার জিজ্ঞেস করছি — সত্যিই ডিলিট করবে?'))return;
  READY=false;dirty=false;clearTimeout(timer);unsub.forEach(f=>f());unsub=[];
  try{const b=db.batch();['progress','board','keys','users'].forEach(c=>b.delete(doc(c,u.uid)));await b.commit();await u.delete()}
@@ -101,10 +102,10 @@ window.NSH={
  put(id,o){if(!READY||!ME||!o||!o.h||o.tr)return;const t=(v,n)=>String(v||'').slice(0,n),d={h:t(o.h,300),c:t(o.c,600),cat:t(o.cat,40),q:t(o.q,80),bcs:t(o.bcs,300),lf:o.lf?1:0,imp:Math.min(3,+o.imp||0),m:t(o.m,3000),why:t(o.why,400),at:now(),by:ME.uid},r=doc('newsai',id);
   return r.get().then(s=>s.exists?(o.m&&!s.data().m?r.update({m:d.m,why:d.why,q:d.q,bcs:d.bcs}):0):r.set(d)).catch(()=>{})},
  async star(id,x,on){if(!READY||!ME)return false;const r=doc('stars',id);
-  try{if(!on){const cur=NSV[id];if(cur&&cur.by!=ME.uid&&!ADMIN){toast('এটা অন্য কেউ গুরুত্বপূর্ণ করেছেন — তুমি তুলে নিতে পারবে না');return false}await r.delete();toast('☆ গুরুত্বপূর্ণ মার্ক সরানো হয়েছে');return true}
+  try{if(!on){const cur=NSV[id];if(cur&&cur.by!=ME.uid&&!ADMIN){toast('এটা অন্য কেউ গুরুত্বপূর্ণ করেছেন — তুমি তুলে নিতে পারবে না');return false}await r.delete();toast(' গুরুত্বপূর্ণ মার্ক সরানো হয়েছে');return true}
    if(!x)return false;const o={};['id','h','c','cat','q','bcs','u','src','d','m','why'].forEach(k=>{if(x[k]!=null&&x[k]!=='')o[k]=String(x[k]).slice(0,k=='m'?3000:600)});if(x.im&&String(x.im).length<500)o.im=String(x.im);
-   await r.set({x:o,by:ME.uid,n:String(S.name||ME.displayName||'').slice(0,40),at:now()});toast('⭐ সবার জন্য গুরুত্বপূর্ণ মার্ক হলো');return true}
-  catch(e){toast('⚠️ '+(e.code||e.message));return false}}};
+   await r.set({x:o,by:ME.uid,n:String(S.name||ME.displayName||'').slice(0,40),at:now()});toast(' সবার জন্য গুরুত্বপূর্ণ মার্ক হলো');return true}
+  catch(e){toast(' '+(e.code||e.message));return false}}};
 window.accountCard=()=>`<div class="fld acc"><div class="row"><img src="${q(ME&&ME.photoURL)}" alt="" referrerpolicy="no-referrer"><div><b>${q(ME&&ME.displayName)}</b><br><small class="mu">${q(ME&&ME.email)}${ADMIN?' · অ্যাডমিন':''}</small></div><button class="btn" data-adm="logout" style="margin-left:auto">লগ আউট</button></div></div>`;
 
 /* ================= অ্যাডমিন ================= */
@@ -112,8 +113,8 @@ let TAB='users',DATA=null,FIND='',DRAFT=null,HIST=[];
 async function load(){const[u,a,b,h]=await Promise.all(['users','admins','blocked','history'].map(c=>db.collection(c).get()));
  DATA={users:u.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>(y.lastSeen||0)-(x.lastSeen||0)),admins:new Set(a.docs.map(d=>d.id)),blocked:new Set(b.docs.map(d=>d.id))};
  HIST=h.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>y.at-x.at).slice(0,10)}
-const again=()=>load().then(()=>{if(V=='admin')redraw()}).catch(e=>toast('⚠️ '+e.message));
-const day=t=>t?new Date(t).toLocaleString('bn-BD',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'—';
+const again=()=>load().then(()=>{if(V=='admin')redraw()}).catch(e=>toast(' '+e.message));
+const day=t=>t?new Date(t).toLocaleString(LOC(),{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'—';
 const pagesOf=id=>{const r=ROWS.find(x=>x.id==id);return r?Object.values(r.done).reduce((a,v)=>a+v.filter(Boolean).length,0):0};
 function userList(){const f=FIND.toLowerCase(),L=DATA.users.filter(u=>(u.name+' '+u.email).toLowerCase().includes(f));
  return L.map(u=>{const bl=DATA.blocked.has(u.id),ad=DATA.admins.has(u.id),me=u.id==ME.uid,locked=me||(ad&&!OWNER),b=(a,l)=>`<button class="btn" data-adm="${a}|${q(u.id)}">${l}</button>`;
@@ -121,35 +122,35 @@ function userList(){const f=FIND.toLowerCase(),L=DATA.users.filter(u=>(u.name+' 
 const lessons=t=>t.trim().split('\n').length;
 function sylTab(){const d=DRAFT;return`<div class="fld"><h3>বর্তমান সিলেবাস</h3><p>${SYL?'আপডেট: '+day(SYL.at)+' · '+q(SYL.by):'বিল্ট-ইন সিলেবাস'} · ${bn(Object.keys(L).length)}টি Cycle</p><div class="row"><button class="btn" data-adm="dl">CSV ডাউনলোড</button></div></div>
  <div class="fld"><h3>নতুন সিলেবাস আপলোড</h3><p>ওপরের CSV ডাউনলোড করে Excel-এ এডিট করো, তারপর "CSV UTF-8" হিসেবে সেভ করে এখানে দাও। পৃষ্ঠা [3-12,298-304] এভাবে bracket-এর ভেতরে রাখো।</p><input type="file" id="sylfile" accept=".csv,.txt">
- ${d?(d.errors.length?`<p>⚠️ ${d.errors.slice(0,8).map(q).join('<br>⚠️ ')}</p>`:`<p>✅ ${bn(lessons(d.text))}টি Cycle পাওয়া গেছে।</p><p>সপ্তাহের ক্রম (R = রিভিশন, M = মডেল টেস্ট)</p><textarea id="sylseq" rows="3">${q(d.seq)}</textarea><pre>${q(d.text.split('\n').slice(0,3).join('\n'))}</pre><button class="btn" data-adm="publish">সবার জন্য Publish করো</button>`):''}</div>
+ ${d?(d.errors.length?`<p> ${d.errors.slice(0,8).map(q).join('<br> ')}</p>`:`<p> ${bn(lessons(d.text))}টি Cycle পাওয়া গেছে।</p><p>সপ্তাহের ক্রম (R = রিভিশন, M = মডেল টেস্ট)</p><textarea id="sylseq" rows="3">${q(d.seq)}</textarea><pre>${q(d.text.split('\n').slice(0,3).join('\n'))}</pre><button class="btn" data-adm="publish">সবার জন্য Publish করো</button>`):''}</div>
  <div class="fld"><h3>আগের ভার্সন</h3>${HIST.map(h=>`<div class="au"><div class="nm">${day(h.at)} · ${bn(lessons(h.text))} Cycle</div><button class="btn" data-adm="restore|${q(h.id)}">ফিরিয়ে আনো</button></div>`).join('')||'<p>এখনো কিছু নেই</p>'}</div>`}
 window.adminView=()=>{if(!ADMIN)return'';if(!DATA){again();return'<div class="empty">লোড হচ্ছে…</div>'}
  const tab=(k,l)=>`<button class="btn" data-adm="tab|${k}" style="${TAB==k?'border-color:var(--ac);color:var(--ac)':''}">${l}</button>`;
- return`<div class="adm"><h1>🛡️ অ্যাডমিন</h1><div class="row" style="margin-bottom:12px">${tab('users','ইউজার')}${tab('perm','🔐 অনুমতি')}${tab('syl','সিলেবাস')}${tab('set','সেটিংস')}<button class="btn" data-adm="reload">↻</button></div>${
+ return`<div class="adm"><h1>অ্যাডমিন</h1><div class="row" style="margin-bottom:12px">${tab('users','ইউজার')}${tab('perm',' অনুমতি')}${tab('syl','সিলেবাস')}${tab('set','সেটিংস')}<button class="btn" data-adm="reload">↻</button></div>${
  TAB=='users'?`<div class="fld"><p>মোট ${bn(DATA.users.length)} · আজ সক্রিয় ${bn(DATA.users.filter(u=>now()-u.lastSeen<864e5).length)} · ব্লক ${bn(DATA.blocked.size)}</p><input type="search" id="afind" placeholder="নাম বা email খোঁজো" value="${q(FIND)}"><div id="alist">${userList()}</div><div class="row"><button class="btn" data-adm="csvusers">ইউজার লিস্ট CSV</button></div></div>`
  :TAB=='perm'?permTab()
  :TAB=='syl'?sylTab()
  :setTab()}</div>`};
 
 /* ---- অনুমতি ও সেটিংস ট্যাব ---- */
-const PERMS=[['start','🚀 শুরুর তারিখ বদলানো'],['weekend','🌿 সাপ্তাহিক ছুটি বদলানো'],['dm','📅 কোন দিন কোন বিষয় — সাজানো'],['name','👤 নাম বদলানো'],['export','💾 ব্যাকআপ নামানো'],['reset','🧹 নিজের অগ্রগতি মুছে ফেলা'],['del','🗑️ নিজের অ্যাকাউন্ট ডিলিট'],['keys','🔑 নিজের API key বসানো'],['news','📰 নিউজ কর্নার দেখা'],['star','⭐ খবর গুরুত্বপূর্ণ মার্ক করা'],['lb','🏆 লিডারবোর্ড দেখা']];
+const PERMS=[['start',' শুরুর তারিখ বদলানো'],['weekend',' সাপ্তাহিক ছুটি বদলানো'],['dm',' কোন দিন কোন বিষয় — সাজানো'],['name',' নাম বদলানো'],['export',' ব্যাকআপ নামানো'],['reset',' নিজের অগ্রগতি মুছে ফেলা'],['del',' নিজের অ্যাকাউন্ট ডিলিট'],['keys',' নিজের API key বসানো'],['news',' নিউজ কর্নার দেখা'],['star',' খবর গুরুত্বপূর্ণ মার্ক করা'],['lb',' লিডারবোর্ড দেখা']];
 let PD=null,PUID='',PU=null;
 const pdef=k=>(CFG.perm&&CFG.perm[k]!==undefined)?!!CFG.perm[k]:true;
-async function loadPerm(id){PUID=id;PU=null;redraw();try{PU=(await doc('perms',id).get()).data()||{}}catch(e){PU={};toast('⚠️ '+e.code)}redraw()}
+async function loadPerm(id){PUID=id;PU=null;redraw();try{PU=(await doc('perms',id).get()).data()||{}}catch(e){PU={};toast(' '+e.code)}redraw()}
 function permTab(){const D=PD||(PD=Object.fromEntries(PERMS.map(([k])=>[k,pdef(k)]))),us=DATA.users;
  const defs=PERMS.map(([k,l])=>`<div class="prm"><span>${l}</span><select class="dd" data-perm="d|${k}"><option value="1"${D[k]?' selected':''}>অনুমতি আছে</option><option value="0"${D[k]?'':' selected'}>বন্ধ</option></select></div>`).join('');
  const ov=PERMS.map(([k,l])=>{const v=PU&&PU[k]!==undefined?(PU[k]?'1':'0'):'';return`<div class="prm"><span>${l}</span><select class="dd" data-perm="u|${k}"><option value=""${v===''?' selected':''}>ডিফল্ট (${pdef(k)?'আছে':'বন্ধ'})</option><option value="1"${v==='1'?' selected':''}>অনুমতি আছে</option><option value="0"${v==='0'?' selected':''}>বন্ধ</option></select></div>`}).join('');
- return`<div class="fld"><h3>🌐 সবার জন্য ডিফল্ট</h3><p>যার আলাদা অনুমতি দেওয়া নেই, সে এটাই মানবে। অ্যাডমিনদের কিছুই আটকায় না।</p>${defs}<div class="row" style="margin-top:10px"><select id="pdbulk" class="dd"><option value="">সবগুলো একসাথে…</option><option value="1">সব অনুমতি দাও</option><option value="0">সব বন্ধ করো</option></select><button class="btn" data-adm="pdsave">ডিফল্ট সেভ করো</button></div></div>
- <div class="fld"><h3>👤 আলাদা ইউজার</h3><p>একজনের জন্য আলাদা করে অনুমতি দাও বা আটকাও।</p><select id="pusr" class="dd" style="width:100%"><option value="">ইউজার বাছো…</option>${us.map(u=>`<option value="${q(u.id)}"${u.id==PUID?' selected':''}>${q(u.name||u.email)} — ${q(u.email)}</option>`).join('')}</select>${PUID?(PU?`<div style="margin-top:10px">${ov}</div><div class="row" style="margin-top:10px"><select id="pubulk" class="dd"><option value="">সবগুলো একসাথে…</option><option value="1">সব অনুমতি দাও</option><option value="0">সব বন্ধ করো</option><option value="x">সব ডিফল্টে ফেরাও</option></select><button class="btn" data-adm="pusave">এই ইউজারের জন্য সেভ করো</button></div>`:'<p style="margin-top:10px">লোড হচ্ছে…</p>'):''}</div>
- <div class="fld"><h3>♻️ সবার আলাদা অনুমতি মুছে ফেলো</h3><p>সবার ব্যক্তিগত বদল মুছে সবাইকে ডিফল্টে আনবে।</p><button class="btn" data-adm="pallreset">সবাইকে ডিফল্টে আনো</button></div>`}
+ return`<div class="fld"><h3> সবার জন্য ডিফল্ট</h3><p>যার আলাদা অনুমতি দেওয়া নেই, সে এটাই মানবে। অ্যাডমিনদের কিছুই আটকায় না।</p>${defs}<div class="row" style="margin-top:10px"><select id="pdbulk" class="dd"><option value="">সবগুলো একসাথে…</option><option value="1">সব অনুমতি দাও</option><option value="0">সব বন্ধ করো</option></select><button class="btn" data-adm="pdsave">ডিফল্ট সেভ করো</button></div></div>
+ <div class="fld"><h3> আলাদা ইউজার</h3><p>একজনের জন্য আলাদা করে অনুমতি দাও বা আটকাও।</p><select id="pusr" class="dd" style="width:100%"><option value="">ইউজার বাছো…</option>${us.map(u=>`<option value="${q(u.id)}"${u.id==PUID?' selected':''}>${q(u.name||u.email)} — ${q(u.email)}</option>`).join('')}</select>${PUID?(PU?`<div style="margin-top:10px">${ov}</div><div class="row" style="margin-top:10px"><select id="pubulk" class="dd"><option value="">সবগুলো একসাথে…</option><option value="1">সব অনুমতি দাও</option><option value="0">সব বন্ধ করো</option><option value="x">সব ডিফল্টে ফেরাও</option></select><button class="btn" data-adm="pusave">এই ইউজারের জন্য সেভ করো</button></div>`:'<p style="margin-top:10px">লোড হচ্ছে…</p>'):''}</div>
+ <div class="fld"><h3> সবার আলাদা অনুমতি মুছে ফেলো</h3><p>সবার ব্যক্তিগত বদল মুছে সবাইকে ডিফল্টে আনবে।</p><button class="btn" data-adm="pallreset">সবাইকে ডিফল্টে আনো</button></div>`}
 function setTab(){const c=CFG,act=c.nexp&&c.nexp>now(),dw=c.dweekend&&c.dweekend.length?c.dweekend:[5];
- return`<div class="fld"><h3>📢 নোটিশ (শুধু ড্যাশবোর্ডে)</h3><p>ছোট হলে এক লাইনে দেখাবে, বড় হলে নিউজ বারের মতো স্ক্রল করবে — ট্যাপ করলে পুরোটা খুলে যাবে।</p><textarea id="anotice" rows="3" placeholder="নোটিশ লেখো (খালি রাখলে কিছু দেখাবে না)">${q(c.notice)}</textarea>
+ return`<div class="fld"><h3> নোটিশ (শুধু ড্যাশবোর্ডে)</h3><p>ছোট হলে এক লাইনে দেখাবে, বড় হলে নিউজ বারের মতো স্ক্রল করবে — ট্যাপ করলে পুরোটা খুলে যাবে।</p><textarea id="anotice" rows="3" placeholder="নোটিশ লেখো (খালি রাখলে কিছু দেখাবে না)">${q(c.notice)}</textarea>
  <div class="row" style="margin-top:10px"><label>কতদিন দেখাবে<br><select id="anexp" class="dd">${act?'<option value="-1">আগের মেয়াদই থাকুক</option>':''}<option value="0">যতক্ষণ না মুছি</option>${[1,3,7,14,30].map(d=>`<option value="${d}">${bn(d)} দিন</option>`).join('')}</select></label><label>কীভাবে দেখাবে<br><select id="anmode" class="dd"><option value="always"${c.nmode!='once'?' selected':''}>চালু থাকা পর্যন্ত প্রতিবার</option><option value="once"${c.nmode=='once'?' selected':''}>প্রত্যেককে একবার</option></select></label></div>
  <p style="margin-top:8px">এখন: ${c.notice?(act?'চালু, শেষ হবে '+day(c.nexp):(c.nexp?'মেয়াদ শেষ':'চালু, মেয়াদ নেই')):'কোনো নোটিশ নেই'}${c.nmode=='once'?' · একবার-মোড':''}</p>
  <label style="font-size:13px"><input type="checkbox" id="anrenew"> সবাইকে আবার নতুন করে দেখাও</label>
  <div class="row" style="margin-top:8px"><button class="btn" data-adm="savenotice">নোটিশ সেভ করো</button><button class="btn" data-adm="clrnotice">নোটিশ মুছে দাও</button></div></div>
- <div class="fld"><h3>🆕 নতুন ইউজারের ডিফল্ট</h3><p>শুধু যারা নতুন যোগ দেবে তাদের জন্য। যারা আগে থেকে আছে তাদের সেটিং বদলাবে না।</p><label>শুরুর তারিখ<br><input type="date" id="astart" value="${q(c.start)}"></label><p style="margin:12px 0 4px">সাপ্তাহিক ছুটি</p><div class="row">${WD.map((n,i)=>`<label style="font-size:14px"><input type="checkbox" class="adw" value="${i}"${dw.includes(i)?' checked':''}> ${n}</label>`).join('')}</div><p style="margin-top:12px"><label><input type="checkbox" id="asign"${c.signups!==false?' checked':''}> নতুন রেজিস্ট্রেশন চালু</label></p><button class="btn" data-adm="savedef">ডিফল্ট সেভ করো</button></div>
- <div class="fld"><h3>💾 সব সেটিংস ব্যাকআপ</h3><p>নোটিশ, ডিফল্ট ও সবার অনুমতি একটা ফাইলে নামাও; পরে আবার ফিরিয়ে আনা যাবে।</p><div class="row"><button class="btn" data-adm="cfgdl">ব্যাকআপ নামাও (JSON)</button><label class="btn" style="cursor:pointer">রিস্টোর করো<input type="file" id="cfgfile" accept=".json" hidden></label></div></div>`}
+ <div class="fld"><h3> নতুন ইউজারের ডিফল্ট</h3><p>শুধু যারা নতুন যোগ দেবে তাদের জন্য। যারা আগে থেকে আছে তাদের সেটিং বদলাবে না।</p><label>শুরুর তারিখ<br><input type="date" id="astart" value="${q(c.start)}"></label><p style="margin:12px 0 4px">সাপ্তাহিক ছুটি</p><div class="row">${WD.map((n,i)=>`<label style="font-size:14px"><input type="checkbox" class="adw" value="${i}"${dw.includes(i)?' checked':''}> ${n}</label>`).join('')}</div><p style="margin-top:12px"><label><input type="checkbox" id="asign"${c.signups!==false?' checked':''}> নতুন রেজিস্ট্রেশন চালু</label></p><button class="btn" data-adm="savedef">ডিফল্ট সেভ করো</button></div>
+ <div class="fld"><h3> সব সেটিংস ব্যাকআপ</h3><p>নোটিশ, ডিফল্ট ও সবার অনুমতি একটা ফাইলে নামাও; পরে আবার ফিরিয়ে আনা যাবে।</p><div class="row"><button class="btn" data-adm="cfgdl">ব্যাকআপ নামাও (JSON)</button><label class="btn" style="cursor:pointer">রিস্টোর করো<input type="file" id="cfgfile" accept=".json" hidden></label></div></div>`}
 
 /* ---- CSV ---- */
 const HEAD=['cycle','bangla','bangla_pages','grammar','grammar_pages','literature','literature_pages','bangladesh','bangladesh_pages','international','international_pages'];
@@ -169,7 +170,7 @@ function parseSyllabus(raw){raw=raw.replace(/^\ufeff/,'');const errors=[],lines=
  return{text:lines.join('\n'),seq:same?old.join(' '):autoSeq(ids),errors}}
 async function publish(text,seq){const by=ME.email,cur=SYL||DEF_SYL,b=db.batch(),at=now();
  b.set(db.collection('history').doc(),{text:cur.text,seq:cur.seq,at,by});b.set(doc('config','syllabus'),{text,seq,at,by});await b.commit();
- useSyllabus({text,seq,at,by});build();SEL=null;DRAFT=null;toast('✅ সিলেবাস publish হয়েছে');await again()}
+ useSyllabus({text,seq,at,by});build();SEL=null;DRAFT=null;toast(' সিলেবাস publish হয়েছে');await again()}
 
 const ACT={
  logout:out,reload:again,tab:k=>{TAB=k;if(k=='perm')PD=null;redraw()},
@@ -184,18 +185,18 @@ const ACT={
  dl:()=>save_('syllabus.csv',[HEAD,...(SYL||DEF_SYL).text.trim().split('\n').map(l=>{const f=l.split('|'),r=[f[0]];for(let j=1;j<6;j++){const[t,p]=(f[j]||'').split('~');r.push(t||'',p?'['+p+']':'')}return r})]),
  publish:async()=>{const seq=$('#sylseq').value.trim().split(/\s+/),ids=DRAFT.text.split('\n').map(l=>l.split('|')[0]);
   const bad=seq.filter(x=>x!='R'&&x!='M'&&!ids.includes(x)),miss=ids.filter(x=>!seq.includes(x));
-  if(bad.length||miss.length)return toast('⚠️ ক্রম ঠিক করো — '+(bad.length?'অচেনা: '+bad.join(','):'বাদ পড়েছে: '+miss.join(',')));
+  if(bad.length||miss.length)return toast(' ক্রম ঠিক করো — '+(bad.length?'অচেনা: '+bad.join(','):'বাদ পড়েছে: '+miss.join(',')));
   if(confirm('সব ইউজারের routine বদলে যাবে। Publish করবে?'))await publish(DRAFT.text,seq.join(' '))},
  restore:async id=>{const h=HIST.find(x=>x.id==id);if(h&&confirm('এই ভার্সন ফিরিয়ে আনবে?'))await publish(h.text,h.seq)},
- savenotice:async()=>{const txt=$('#anotice').value.trim().slice(0,600),dv=+$('#anexp').value,c={notice:txt,nmode:$('#anmode').value,nid:(txt!=(CFG.notice||'')||$('#anrenew').checked||!CFG.nid)?now():CFG.nid};if(dv>=0)c.nexp=dv?now()+dv*864e5:0;await doc('config','app').set(c,{merge:true});Object.assign(CFG,c);toast('✅ নোটিশ সেভ হয়েছে');redraw()},
+ savenotice:async()=>{const txt=$('#anotice').value.trim().slice(0,600),dv=+$('#anexp').value,c={notice:txt,nmode:$('#anmode').value,nid:(txt!=(CFG.notice||'')||$('#anrenew').checked||!CFG.nid)?now():CFG.nid};if(dv>=0)c.nexp=dv?now()+dv*864e5:0;await doc('config','app').set(c,{merge:true});Object.assign(CFG,c);toast(' নোটিশ সেভ হয়েছে');redraw()},
  clrnotice:async()=>{if(!confirm('নোটিশ মুছে দেবে?'))return;const c={notice:'',nexp:0,nid:now()};await doc('config','app').set(c,{merge:true});Object.assign(CFG,c);toast('নোটিশ মুছে গেছে');redraw()},
- savedef:async()=>{const c={start:$('#astart').value||CFG.start,signups:$('#asign').checked,dweekend:[...document.querySelectorAll('.adw:checked')].map(x=>+x.value)};if(c.dweekend.length>6)return toast('⚠️ ৬টির বেশি ছুটি হয় না');await doc('config','app').set(c,{merge:true});Object.assign(CFG,c);toast('✅ সেভ হয়েছে')},
- pdsave:async()=>{await doc('config','app').set({perm:PD},{merge:true});CFG.perm={...PD};toast('✅ ডিফল্ট অনুমতি সেভ হয়েছে')},
- pusave:async()=>{if(!PUID)return;await doc('perms',PUID).set(PU||{});toast('✅ সেভ হয়েছে');if(PUID==ME.uid){PERM_ME={...PU};applyPerms()}},
- pallreset:async()=>{if(!confirm('সবার আলাদা অনুমতি মুছে যাবে। নিশ্চিত?'))return;const sn=await db.collection('perms').get();for(let i=0;i<sn.docs.length;i+=400){const b=db.batch();sn.docs.slice(i,i+400).forEach(d=>b.delete(d.ref));await b.commit()}PU={};toast('✅ সবাই এখন ডিফল্টে');redraw()},
+ savedef:async()=>{const c={start:$('#astart').value||CFG.start,signups:$('#asign').checked,dweekend:[...document.querySelectorAll('.adw:checked')].map(x=>+x.value)};if(c.dweekend.length>6)return toast(' ৬টির বেশি ছুটি হয় না');await doc('config','app').set(c,{merge:true});Object.assign(CFG,c);toast(' সেভ হয়েছে')},
+ pdsave:async()=>{await doc('config','app').set({perm:PD},{merge:true});CFG.perm={...PD};toast(' ডিফল্ট অনুমতি সেভ হয়েছে')},
+ pusave:async()=>{if(!PUID)return;await doc('perms',PUID).set(PU||{});toast(' সেভ হয়েছে');if(PUID==ME.uid){PERM_ME={...PU};applyPerms()}},
+ pallreset:async()=>{if(!confirm('সবার আলাদা অনুমতি মুছে যাবে। নিশ্চিত?'))return;const sn=await db.collection('perms').get();for(let i=0;i<sn.docs.length;i+=400){const b=db.batch();sn.docs.slice(i,i+400).forEach(d=>b.delete(d.ref));await b.commit()}PU={};toast(' সবাই এখন ডিফল্টে');redraw()},
  perm:id=>{TAB='perm';PD=null;loadPerm(id)},
  cfgdl:async()=>{const ps=await db.collection('perms').get();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:CFG,perms:Object.fromEntries(ps.docs.map(d=>[d.id,d.data()])),at:now()},null,1)],{type:'application/json'}));a.download='bcs-settings-backup.json';a.click()}};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-adm]');if(!b)return;const[a,id]=b.dataset.adm.split('|');Promise.resolve(ACT[a](id)).catch(x=>toast('⚠️ '+(x.code||x.message)))});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-adm]');if(!b)return;const[a,id]=b.dataset.adm.split('|');Promise.resolve(ACT[a](id)).catch(x=>toast(' '+(x.code||x.message)))});
 document.addEventListener('input',e=>{if(e.target.id=='afind'){FIND=e.target.value;$('#alist').innerHTML=userList()}});
 document.addEventListener('change',async e=>{if(e.target.id!='sylfile'||!e.target.files[0])return;DRAFT=parseSyllabus(await e.target.files[0].text());e.target.blur();redraw()});
 document.addEventListener('change',async e=>{const t=e.target;
@@ -203,6 +204,6 @@ document.addEventListener('change',async e=>{const t=e.target;
  if(t.id=='pusr'){if(t.value)loadPerm(t.value);else{PUID='';PU=null;redraw()}return}
  if(t.id=='pdbulk'&&t.value){PERMS.forEach(([k])=>PD[k]=t.value=='1');redraw();return}
  if(t.id=='pubulk'&&t.value){PU=PU||{};PERMS.forEach(([k])=>{if(t.value=='x')delete PU[k];else PU[k]=t.value=='1'});redraw();return}
- if(t.id=='cfgfile'&&t.files[0]){try{const o=JSON.parse(await t.files[0].text());if(!o.app||typeof o.app!='object')throw 0;if(!confirm('ব্যাকআপ থেকে সেটিংস ফিরিয়ে আনবে?'))return;const b=db.batch();b.set(doc('config','app'),o.app);Object.entries(o.perms||{}).forEach(([id,v])=>b.set(doc('perms',id),v));await b.commit();Object.assign(CFG,o.app);toast('✅ ফিরিয়ে আনা হয়েছে');redraw()}catch(x){toast('⚠️ ফাইলটা ঠিক নেই')}}});
+ if(t.id=='cfgfile'&&t.files[0]){try{const o=JSON.parse(await t.files[0].text());if(!o.app||typeof o.app!='object')throw 0;if(!confirm('ব্যাকআপ থেকে সেটিংস ফিরিয়ে আনবে?'))return;const b=db.batch();b.set(doc('config','app'),o.app);Object.entries(o.perms||{}).forEach(([id,v])=>b.set(doc('perms',id),v));await b.commit();Object.assign(CFG,o.app);toast(' ফিরিয়ে আনা হয়েছে');redraw()}catch(x){toast(' ফাইলটা ঠিক নেই')}}});
 window._syl=parseSyllabus;
 })();
