@@ -188,17 +188,20 @@ const ranges=it=>it._r||(it._r=String(it.p||'').split(',').map(r=>{const[a,b]=r.
 const opt=(v,l,c)=>`<option value="${v}"${v==c?' selected':''}>${q(l)}</option>`;
 function viewItem(it){const c=SUB[it.s]||SUB.b,r=ranges(it).filter(r=>r[0]||r[1]);
  return`<article class="tk" style="--c:var(${c[0]})"><div class="tk-h"><div class="ico">${ic(c[1])}</div><div class="tk-t"><small>${sn(it.s)}${it.bk?' · '+q(it.bk):''}</small>${q(it.t||'—')}</div></div>${r.length?`<div class="rg">${r.map(([a,b])=>`<span>${a==b?bn(a):bn(a)+'–'+bn(b)}</span>`).join('')}</div>`:''}</article>`}
+const DEFS=[['b','--b','book'],['eg','--eg','pen'],['el','--el','feather'],['g','--g','flag'],['i','--i','globe']];
+const PK=()=>PE.subs.map(x=>x.k),ps=s=>{const x=PE.subs.find(x=>x.k==s);return x?[x.c,x.ic]:['--b','book']},pn=s=>{const x=PE.subs.find(x=>x.k==s);return(x&&x.n)||t('s_'+s)};
 /* বই: বিষয়প্রতি এক তাক। একটা বই থাকলে সব সাইকেলে নিজে বসে, একাধিক হলে dropdown */
 const allIt=s=>PE.w.flatMap(w=>w.it||[]).filter(i=>i.s==s);
-const fill=()=>BK.forEach(s=>{const b=PE.books[s];allIt(s).forEach(i=>{if(i.bk&&!b.includes(i.bk))b.push(i.bk)});if(b.length==1)allIt(s).forEach(i=>i.bk=b[0])});
-const initBooks=()=>{const o=PE.books||{};PE.books={};BK.forEach(s=>PE.books[s]=[...(o[s]||[])]);fill()};
+const fill=()=>PK().forEach(s=>{const b=PE.books[s];allIt(s).forEach(i=>{if(i.bk&&!b.includes(i.bk))b.push(i.bk)});if(b.length==1)allIt(s).forEach(i=>i.bk=b[0])});
+const initBooks=()=>{if(!PE.subs||!PE.subs.length)PE.subs=DEFS.map(([k,c,ic])=>({k,c,ic}));PE.subs=PE.subs.map(x=>({...x}));const o=PE.books||{};PE.books={};PK().forEach(s=>PE.books[s]=[...(o[s]||[])]);fill()};
 const q2=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const askBook=s=>{const v=(prompt(Lg('বইয়ের নাম','Book name')+' — '+sn(s))||'').trim().slice(0,100);if(v){if(!PE.books[s].includes(v))PE.books[s].push(v);PDIRTY=true}return v};
-const shelf=()=>`<div class="shelf"><b>📚 ${Lg('বইয়ের তাক','Bookshelf')}</b>${BK.map(s=>`<div class="sf" style="--c:var(${SUB[s][0]})"><span>${sn(s)}</span><div>${PE.books[s].map((b,n)=>`<span class="chip"><button data-adm="bren|${s}.${n}" title="${Lg('নাম বদলাও','Rename')}">${q2(b)}</button><button data-adm="bdel|${s}.${n}">✕</button></span>`).join('')}<input data-bk="${s}" maxlength="100" placeholder="${Lg('নতুন বইয়ের নাম','New book name')}"><button class="chip add" data-adm="badd|${s}">＋ ${Lg('বই','Book')}</button></div></div>`).join('')}</div>`;
-function viewItem(it){const c=SUB[it.s]||SUB.b,r=ranges(it).filter(r=>r[0]||r[1]);
- return`<article class="tk" style="--c:var(${c[0]})"><div class="tk-h"><div class="ico">${ic(c[1])}</div><div class="tk-t"><small>${sn(it.s)}${it.bk?' · '+q2(it.bk):''}</small>${q2(it.t||'—')}</div></div>${r.length?`<div class="rg">${r.map(([a,b])=>`<span>${a==b?bn(a):bn(a)+'–'+bn(b)}</span>`).join('')}</div>`:''}</article>`}
-function editItem(x,j,it){const c=SUB[it.s]||SUB.b,k=`${x}|${j}`;
- return`<article class="tk ed" style="--c:var(${c[0]})"><div class="tk-h"><div class="ico">${ic(c[1])}</div><div class="sel"><select data-ef="${k}|s">${BK.map(s=>opt(s,sn(s),it.s)).join('')}</select><select data-ef="${k}|bk">${opt('',Lg('বই বাছো','Book'),it.bk||'')}${PE.books[it.s].map(v=>opt(q2(v),v,q2(it.bk||''))).join('')}${opt('__new',Lg('＋ নতুন বই','＋ New book'),'')}</select><select data-ef="${k}|d">${[0,1,2,3,4,5,6].map(i=>opt(i,wdn(ad(W[0].st,i)),dayOf(it))).join('')}</select></div><button class="x" data-adm="irm|${x}.${j}" aria-label="✕">✕</button></div>
+const askBook=s=>{const v=(prompt(Lg('বইয়ের নাম','Book name')+' — '+pn(s))||'').trim().slice(0,100);if(v){if(!PE.books[s].includes(v))PE.books[s].push(v);PDIRTY=true}return v};
+const COL=[['--b','লাল','Red'],['--eg','নীল','Blue'],['--el','বেগুনি','Purple'],['--g','সবুজ','Green'],['--i','কমলা','Orange']];
+const shelf=()=>`<div class="shelf"><b>📚 ${Lg('বিষয় ও বই','Subjects & books')}</b>${PE.subs.map(x=>{const s=x.k;return`<div class="sf" style="--c:var(${x.c})"><div class="sn"><input data-ef="S|${s}|sn" value="${q2(pn(s))}" maxlength="40"><select data-ef="S|${s}|c" title="${Lg('রং','Colour')}">${COL.map(([v,b,e])=>opt(v,Lg(b,e),x.c)).join('')}</select><button class="x" data-adm="sdel|${s}" title="${Lg('বিষয় মুছো','Delete subject')}">✕</button></div><div>${PE.books[s].map((b,n)=>`<span class="chip"><button data-adm="bren|${s}.${n}">${q2(b)}</button><button data-adm="bdel|${s}.${n}">✕</button></span>`).join('')}<input data-bk="${s}" maxlength="100" placeholder="${Lg('নতুন বইয়ের নাম','New book name')}"><button class="chip add" data-adm="badd|${s}">＋ ${Lg('বই','Book')}</button></div></div>`}).join('')}<div class="sf new"><div class="sn"><input data-bk="_new" maxlength="40" placeholder="${Lg('নতুন বিষয়ের নাম','New subject name')}"><button class="chip add" data-adm="sadd">＋ ${Lg('বিষয়','Subject')}</button></div></div></div>`;
+function viewItem(it){const c=ps(it.s),r=ranges(it).filter(r=>r[0]||r[1]);
+ return`<article class="tk" style="--c:var(${c[0]})"><div class="tk-h"><div class="ico">${ic(c[1])}</div><div class="tk-t"><small>${pn(it.s)}${it.bk?' · '+q2(it.bk):''}</small>${q2(it.t||'—')}</div></div>${r.length?`<div class="rg">${r.map(([a,b])=>`<span>${a==b?bn(a):bn(a)+'–'+bn(b)}</span>`).join('')}</div>`:''}</article>`}
+function editItem(x,j,it){const c=ps(it.s),k=`${x}|${j}`;
+ return`<article class="tk ed" style="--c:var(${c[0]})"><div class="tk-h"><div class="ico">${ic(c[1])}</div><div class="sel"><select data-ef="${k}|s">${PK().map(s=>opt(s,pn(s),it.s)).join('')}</select><select data-ef="${k}|bk">${opt('',Lg('বই বাছো','Book'),it.bk||'')}${PE.books[it.s].map(v=>opt(q2(v),v,q2(it.bk||''))).join('')}${opt('__new',Lg('＋ নতুন বই','＋ New book'),'')}</select><select data-ef="${k}|d">${[0,1,2,3,4,5,6].map(i=>opt(i,wdn(ad(W[0].st,i)),dayOf(it))).join('')}</select></div><button class="x" data-adm="irm|${x}.${j}" aria-label="✕">✕</button></div>
  <input class="tp" data-ef="${k}|t" value="${q2(it.t)}" maxlength="300" placeholder="${Lg('টপিক লেখো','Write the topic')}">
  <div class="rg">${ranges(it).map((r,n)=>`<span class="pr"><input inputmode="numeric" data-ef="${k}|r|${n}|0" value="${q2(r[0])}" placeholder="${Lg('থেকে','from')}">–<input inputmode="numeric" data-ef="${k}|r|${n}|1" value="${q2(r[1])}" placeholder="${Lg('পর্যন্ত','to')}"></span>`).join('')}<button class="chip add" data-adm="radd|${x}.${j}">＋ ${Lg('পৃষ্ঠা','Pages')}</button></div></article>`}
 function weekHtml(w,x){const st=ad(W[0].st,7*x),ed=EDW.has(x),C=w.k=='C',dt=w.dt||[],days=[0,1,2,3,4,5,6].map(i=>ad(st,i)),
@@ -212,7 +215,9 @@ function planTab(){if(!PE){PE=peFrom(SYL||DEF_SYL);initBooks()}
  <button class="btn pri plus" data-adm="addC">＋ ${Lg('নতুন সাইকেল','New cycle')}</button><div class="er"><button class="btn" data-adm="addR">＋ ${Lg('রিভিশন সপ্তাহ','Revision week')}</button><button class="btn" data-adm="addM">＋ ${Lg('মডেল টেস্ট','Model test')}</button></div></div>`}
 /* টাইপ করার সময় redraw হয় না, তাই পরের বাটনে click হারায় না */
 const mark=()=>{PDIRTY=true;const e=document.querySelector('.pbar .st');if(e){e.className='st on';e.textContent=Lg('● অসেভ পরিবর্তন','● Unsaved changes')}};
-const peSet=(pf,val,commit)=>{if(!PE)return;const a=pf.split('|'),x=+a[0],w=PE.w[x];if(!w)return;mark();
+const peSet=(pf,val,commit)=>{if(!PE)return;const a=pf.split('|');
+ if(a[0]=='S'){const u=PE.subs.find(u=>u.k==a[1]);if(!u)return;mark();if(a[2]=='c'){u.c=val;if(commit)redraw()}else u.n=val.trim().slice(0,40);return}
+ const x=+a[0],w=PE.w[x];if(!w)return;mark();
  if(a[1]=='lb')w.lb=val.slice(0,60);else if(a[1]=='n')w.n=Math.max(1,Math.floor(+val)||1);
  else if(a[1]=='dt'){w.dt=w.dt||Array(7).fill('');w.dt[+a[2]]=val;if(commit)redraw()}
  else{const it=w.it&&w.it[+a[1]];if(!it)return;
@@ -221,7 +226,7 @@ const peSet=(pf,val,commit)=>{if(!PE)return;const a=pf.split('|'),x=+a[0],w=PE.w
   else if(commit){if(a[2]=='d')it.d=+val;else if(a[2]=='s'){it.s=val;it.bk='';fill()}else{it.bk=val=='__new'?askBook(it.s)||it.bk||'':val;fill()}redraw()}}};
 /* নতুন সাইকেল: আগের সাইকেলের বিষয়, বই ও দিন; টপিক-পৃষ্ঠা ফাঁকা */
 const newC=()=>{const cs=PE.w.filter(w=>w.k=='C'),last=cs[cs.length-1],n=Math.max(0,...cs.map(w=>w.n))+1;
- return{k:'C',n,it:(last?last.it:BK.map(s=>({s}))).map((i,j)=>({s:i.s,bk:i.bk||'',t:'',p:'',d:last?dayOf(i):j,id:rid()})),dt:last&&last.dt?last.dt.slice():undefined}};
+ return{k:'C',n,it:(last?last.it:PK().map(s=>({s}))).map((i,j)=>({s:i.s,bk:i.bk||'',t:'',p:'',d:last?dayOf(i):j,id:rid()})),dt:last&&last.dt?last.dt.slice():undefined}};
 const addW=w=>{PE.w.push(w);fill();const x=PE.w.length-1;OPENW.add(x);EDW.add(x);PDIRTY=true;redraw()};
 document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset.ef;if(f)peSet(f,e.target.value,false)});
 document.addEventListener('change',e=>{const f=e.target.dataset&&e.target.dataset.ef;if(f)peSet(f,e.target.value,true)});
@@ -258,9 +263,11 @@ Object.assign(ACT,{
    addC:()=>addW(newC()),addR:()=>addW({k:'R',id:'n'+rid()}),addM:()=>addW({k:'M',id:'n'+rid()}),
   wed:x=>{x=+x;EDW.has(x)?EDW.delete(x):EDW.add(x);OPENW.add(x);redraw()},
   wrm:x=>{x=+x;if(PE.w.length<2||!confirm(Lg('এই সপ্তাহ মুছবে?','Delete this week?')))return;PE.w.splice(x,1);EDW.clear();OPENW.clear();PDIRTY=true;redraw()},
-  iadd:a=>{const[x,d]=a.split('.').map(Number),w=PE.w[x];w.it.push({s:BK.find(s=>!w.it.some(i=>i.s==s))||'b',t:'',p:'',bk:'',d,id:rid()});fill();PDIRTY=true;redraw()},
+  iadd:a=>{const[x,d]=a.split('.').map(Number),w=PE.w[x];w.it.push({s:PK().find(s=>!w.it.some(i=>i.s==s))||PK()[0],t:'',p:'',bk:'',d,id:rid()});fill();PDIRTY=true;redraw()},
   radd:a=>{const[x,j]=a.split('.').map(Number);ranges(PE.w[x].it[j]).push(['','']);redraw()},
   irm:a=>{const[x,j]=a.split('.').map(Number),it=PE.w[x].it[j];if((it.t||it.p)&&!confirm(Lg('এই পড়াটা মুছবে?','Delete this lesson?')))return;PE.w[x].it.splice(j,1);PDIRTY=true;redraw()},
+  sadd:()=>{const v=(document.querySelector('input[data-bk="_new"]').value||'').trim().slice(0,40);if(!v)return;const k='s'+rid();PE.subs.push({k,n:v,c:COL[PE.subs.length%COL.length][0],ic:'book'});PE.books[k]=[];PDIRTY=true;redraw()},
+  sdel:s=>{if(PE.subs.length<2)return;const n=allIt(s).length;if(!confirm(Lg('"'+pn(s)+'" বিষয় আর এর '+n+'টি পড়া মুছে যাবে। করবে?','Delete "'+pn(s)+'" and its '+n+' lessons?')))return;PE.w.forEach(w=>{if(w.it)w.it=w.it.filter(i=>i.s!=s)});PE.subs=PE.subs.filter(x=>x.k!=s);delete PE.books[s];PDIRTY=true;redraw()},
   badd:s=>{const v=(document.querySelector(`input[data-bk="${s}"]`).value||'').trim().slice(0,100);if(!v)return;if(!PE.books[s].includes(v))PE.books[s].push(v);PDIRTY=true;fill();redraw()},
   bren:a=>{const[s,n]=a.split('.'),old=PE.books[s][+n],v=(prompt(Lg('নতুন নাম (সব সাইকেলে বদলাবে)','New name (changes in all cycles)'),old)||'').trim().slice(0,100);if(!v||v==old)return;allIt(s).forEach(i=>{if(i.bk==old)i.bk=v});PE.books[s]=[...new Set(PE.books[s].map(b=>b==old?v:b))];PDIRTY=true;redraw()},
   bdel:a=>{const[s,n]=a.split('.'),old=PE.books[s][+n];if(!confirm(Lg('এই বই সব সাইকেল থেকে সরাবে?','Remove this book from all cycles?')))return;PE.books[s].splice(+n,1);allIt(s).forEach(i=>{if(i.bk==old)i.bk=''});fill();PDIRTY=true;redraw()},
@@ -268,7 +275,7 @@ Object.assign(ACT,{
   pdisc:()=>{if(PDIRTY&&!confirm(Lg('সব অসেভ পরিবর্তন বাদ যাবে?','Discard all unsaved changes?')))return;PE=null;PDIRTY=false;PERR=[];OPENW=new Set();EDW=new Set();redraw()},
 ppub:async()=>{const o=JSON.parse(JSON.stringify(PE)),er=[],ns=new Set();let cyc=0,drop=0;
   o.w.forEach((w,x)=>{const nm='সপ্তাহ '+bn(x+1)+' ('+peName(w)+')';
-   if(w.k=='C'){cyc++;if(ns.has(w.n))er.push(nm+': Cycle নম্বর দুইবার আছে');ns.add(w.n);const n0=w.it.length;w.it.forEach(i=>{delete i._a;delete i._r;delete i._o;i.bk=String(i.bk||'').trim().slice(0,100);if(!String(i.t||'').trim()&&i.p)i.t=i.bk||sn(i.s)});w.it=w.it.filter(i=>String(i.t||'').trim());drop+=n0-w.it.length;
+   if(w.k=='C'){cyc++;if(ns.has(w.n))er.push(nm+': Cycle নম্বর দুইবার আছে');ns.add(w.n);const n0=w.it.length;w.it.forEach(i=>{delete i._a;delete i._r;delete i._o;i.bk=String(i.bk||'').trim().slice(0,100);if(!String(i.t||'').trim()&&i.p)i.t=i.bk||pn(i.s)});w.it=w.it.filter(i=>String(i.t||'').trim());drop+=n0-w.it.length;
     if(!w.it.length)er.push(nm+': অন্তত একটি পড়া (টপিক সহ) দাও, অথবা সপ্তাহটা মুছে দাও');
     w.it.forEach(i=>{i.t=String(i.t).trim().slice(0,300);i.p=String(i.p||'').replace(/\s/g,'');i.d=Number.isInteger(+i.d)&&+i.d>=0&&+i.d<7?+i.d:-1;
      if(i.p&&!PGRE.test(i.p))er.push(nm+': পৃষ্ঠার format ঠিক নয় — '+i.p);else if(i.p&&i.p.split(',').some(r=>{const[a,b]=r.split('-').map(Number);return b<a}))er.push(nm+': পৃষ্ঠার রেঞ্জ উল্টো — '+i.p)})}
