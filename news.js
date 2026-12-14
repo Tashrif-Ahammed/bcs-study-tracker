@@ -88,7 +88,6 @@ JSON অ্যারে দাও, প্রতিটিতে: {"id":"একই
   catch(e){if(e.limit||e.code==401||e.code==403){NLIM=e.limit?'limit':'API key সমস্যা — Settings দেখো';break}}
   NST.n=Math.min(items.length,i+5);if(V=='news')redraw();await sleep(900)}
  if(NLIM)await trfb(items.filter(x=>!AI[x.id]));
- if(!c.sum&&!NLIM){try{const hs=[...c.raw.bd,...c.raw.intl].map(x=>(AI[x.id]||{}).h).filter(Boolean).slice(0,12);if(hs.length>2){c.sum=(await gen('নিচের শিরোনামগুলো থেকে ১-২ বাক্যে বাংলায় সারসংক্ষেপ লেখো (শুধু সারসংক্ষেপ):\n'+hs.join('\n'),400,0)).trim();sv('bcsNews3',NC)}}catch(e){}}
  NBUSY=0;NST=null;if(V=='news')redraw()}
 async function loadNews(force){const[a,b]=nrange(),key=nkey(a,b);if(NBUSY)return;if(!force&&(NC[key]||NERR[key]))return;
  NTRY[key]=1;if(force||!NC[key]){NBUSY=key;NST={s:'collect'};delete NERR[key];redraw();
@@ -141,7 +140,8 @@ function rimg(x,wiki=1){if(NI3[x.id])return Promise.resolve(NI3[x.id]);const nk=
 const crl=r=>r?(r.k=='own'?'📷 খবরের নিজস্ব ছবি':'🖼️ প্রতীকী ছবি · '+r.cr):'';
 function setim(box,r){if(!r||!box)return;const d=document.createElement('div');d.className='nwim';d.style.backgroundImage=`url("${r.u}")`;box.querySelector('.nwart').after(d);requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add('in')));const sc=box.querySelector('.nrscn');sc&&sc.remove();const cr=box.querySelector('.nrcr');if(cr)cr.textContent=crl(r)}
 function hyd(){document.querySelectorAll('.nwf[data-id]:not([data-h])').forEach(el=>{el.dataset.h=1;const x=NIT[el.dataset.id];x&&rimg(x).then(r=>{if(r&&el.isConnected)setim(el,r)})})}
-const nm=x=>{const a=AI[x.id]||{};return{...x,...a,h:a.h||x.t,c:a.c||x.s,ai:!!a.h}};
+const clean=v=>String(v||'').replace(/\*+|^#+\s*/g,'').trim();
+const nm=x=>{const a=AI[x.id]||{};return{...x,...a,h:clean(a.h||x.t),c:clean(a.c||x.s),bcs:clean(a.bcs),ai:!!a.h}};
 const LFR=/(ফ্যাশন|সেলিব্রিটি|লাইফস্টাইল|বিনোদন|রেসিপি|রাশিফল|ভাইরাল|বলিউড|হলিউড|নায়িকা|অভিনেত্রী|পরকীয়া|প্রেমিক|ধর্ষণ|আত্মহত্যা|লাশ উদ্ধার|খুন|কুপিয়ে|পিটিয়ে|সড়ক দুর্ঘটনা|ছিনতাই|চুরি|\b(fashion|celebrity|lifestyle|recipe|horoscope|viral|bollywood|hollywood|k-pop|murder(ed)?|rape[ds]?|suicide|road (accident|crash)|stabbed|robbery|actress|actor|wedding|divorce)\b)/i;
 const nlf=x=>!x.lf&&!LFR.test(String(x.h||'')+' '+String(x.cat||''));
 const nimp=(p,q)=>(q.imp||0)-(p.imp||0);
@@ -176,8 +176,12 @@ function nglance(t,arr,from=0){arr=arr.filter(x=>!NB||String(x.bcs||'').trim());
 let NNAV=[];
 let NREV=false;
 const facts=v=>{const l=String(v||'').split('•').map(s=>s.trim()).filter(Boolean);return l.length?`<ul class="dgf">${l.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`:''};
+const RD=()=>{try{return JSON.parse(localStorage.getItem('bcsRead')||'[]')}catch(e){return[]}};
+function nticker(a){if(!a.length)return'';a.forEach(x=>NIT[x.id]=x);const row=a.map(x=>`<button data-nopen="${x.id}">${x.sec=='intl'?'🌍':'🇧🇩'} ${esc(x.h)}</button>`).join('');
+ return`<div class="tkr"><b>শিরোনাম</b><div><div style="animation-duration:${Math.max(30,a.length*7)}s"><span>${row}</span><span aria-hidden="true">${row}</span></div></div></div>`}
+function nprog(a){const r=RD(),d=a.filter(x=>r.includes(x.id)).length;return a.length?`<div class="prg"><span>${d==a.length?'🎉 সব পড়া শেষ':'পড়া হয়েছে '+bn(d)+' / '+bn(a.length)}</span><i><u style="width:${d/a.length*100}%"></u></i></div>`:''}
 function ndigest(title,arr){if(!arr.length)return'';const g={};arr.forEach(x=>{NIT[x.id]=x;(g[x.cat||'অন্যান্য']=g[x.cat||'অন্যান্য']||[]).push(x)});
- return`<section class="dg rise"><h2>${title} <span>${bn(arr.length)}টি</span></h2>${Object.entries(g).map(([c,l])=>`<h4>${ci(c)} ${esc(c)}</h4>${l.map(x=>{NNAV.push(x.id);return`<article class="dgi${NREV?' rev':''}"><button class="dgh" data-nopen="${x.id}">${esc(x.h)} <i>›</i></button>${facts(x.bcs)||(x.c?`<p>${esc(x.c)}</p>`:'')}</article>`}).join('')}`).join('')}</section>`}
+ return`<section class="dg rise"><h2>${title} <span>${bn(arr.length)}টি</span></h2>${Object.entries(g).map(([c,l])=>`<h4>${ci(c)} ${esc(c)}</h4>${l.map(x=>{NNAV.push(x.id);const rd=RD().includes(x.id);return`<article class="dgi${NREV?' rev':''}${rd?' read':''}"><button class="tick" data-rd="${x.id}" title="পড়েছি">${rd?'✓':''}</button><button class="dgh" data-nopen="${x.id}">${esc(x.h)} <i>›</i></button>${facts(x.bcs)||(x.c?`<p>${esc(x.c)}</p>`:'')}</article>`}).join('')}`).join('')}</section>`}
 function nv(){const[a,b]=nrange(),key=nkey(a,b),c=NC[key],er=NERR[key],tdy=iso(b)==iso(T0()),
  head=`<div class="mast rise"><small>BCS প্রস্তুতি · দৈনিক পাঠ</small><h1>📰 নিউজ কর্নার</h1><p>${NMD=='day'?DL(a):fd(a)+' – '+DL(b)}</p></div>`;
  const td=NMD=='month'?iso(T0()).slice(0,7):iso(T0()),cur=NMD=='month'?NMO:ND,
@@ -197,10 +201,10 @@ function nv(){const[a,b]=nrange(),key=nkey(a,b),c=NC[key],er=NERR[key],tdy=iso(b
  stats=`<div class="nwst rise"><span>📰 ${bn(all.length)}টি খবর</span><span>🎯 ${bn(nb)}টি BCS-প্রাসঙ্গিক</span><span>🧭 ${bn(new Set(all.map(x=>x.src)).size)}টি সূত্র</span><span>🕒 ${upd}</span></div>`;
  let body='';
  if(NT=='sv')body=nglance('⭐ গুরুত্বপূর্ণ খবর (সবার মার্ক করা)',Object.values(NSV).sort((p,q)=>q.sv-p.sv));
- else body=`<div class="dgbar rise"><b>⚡ ${NMD=='day'?'আজকের ডাইজেস্ট':'ডাইজেস্ট'}</b><button class="fc${NREV?' on':''}" data-nrev="1">🧠 নিজেকে যাচাই</button></div>${NREV?'<p class="mu">শিরোনাম দেখে তথ্য মনে করো, তারপর ঝাপসা অংশে ট্যাপ করো।</p>':''}`+((NT!='intl'?ndigest('🇧🇩 বাংলাদেশ',bdA):'')+(NT!='bd'?ndigest('🌍 আন্তর্জাতিক',inA):'')||'<div class="empty">জাতীয় বা আন্তর্জাতিক কোনো ইস্যু পাওয়া যায়নি</div>');
+ else body=nprog([...(NT!='intl'?bdA:[]),...(NT!='bd'?inA:[])])+`<div class="dgbar rise"><b>⚡ ${NMD=='day'?'আজকের ডাইজেস্ট':'ডাইজেস্ট'}</b><button class="fc${NREV?' on':''}" data-nrev="1">🧠 নিজেকে যাচাই</button></div>${NREV?'<p class="mu">শিরোনাম দেখে তথ্য মনে করো, তারপর ঝাপসা অংশে ট্যাপ করো।</p>':''}`+((NT!='intl'?ndigest('🇧🇩 বাংলাদেশ',bdA):'')+(NT!='bd'?ndigest('🌍 আন্তর্জাতিক',inA):'')||'<div class="empty">জাতীয় বা আন্তর্জাতিক কোনো ইস্যু পাওয়া যায়নি</div>');
  return head+ctl+stp()+(!NBUSY&&pend?`<div class="nwarn rise">${NLIM?`⚠️ ${NLIM=='limit'?'Gemini-র সীমা (সব মডেল চেষ্টা করা হয়েছে)':esc(NLIM)} — `:''}${bn(pend)}টি খবর এখনো আসল শিরোনামে দেখাচ্ছি। ${NLIM&&w?bn(w)+' সেকেন্ড পরে ':''}<button class="nai" data-nai="1">🧠 বাংলা করো</button></div>`:'')
  +(!GM.k?'<div class="nwarn rise">💡 Gemini key ছাড়াই চলছে (সাধারণ অনুবাদ)। key দিলে ভালো বাংলা সারাংশ, 🎯 BCS নোট ও সম্পর্কিত ছবি পাবে। <button class="nai" data-go="set">⚙️ সেটিংস</button></div>':'')
- +(c.sum?`<div class="nwbrief rise"><small>✨ আজকের ব্রিফিং</small><p>${esc(c.sum)}</p></div>`:'')+fl+body
+ +(NT!='sv'?nticker([...(NT!='intl'?bdA:[]),...(NT!='bd'?inA:[])]):'')+fl+body
  +`<div class="nsrc rise"><b>সূত্র</b><div>${[...new Set(all.map(x=>x.src))].slice(0,12).map(s=>`<span>${esc(s)}</span>`).join('')}</div><p class="mu">আসল সূত্র থেকে সংগৃহীত, AI বাংলায় গুছিয়েছে ও পরীক্ষার তথ্য সাজিয়েছে (মূল খবরে মিলিয়ে নাও) · আপডেট ${upd}${NMU?' · '+esc(NMU.replace('models/','')):''}<br>শুধু হাই-রেজোলিউশন ছবি দেখানো হয়: খবরের নিজস্ব ছবি আগে, না থাকলে Wikipedia-র প্রতীকী ছবি (লেবেলসহ), তাও না থাকলে আর্ট। গুরুত্বপূর্ণ তথ্য মূল লিংকে যাচাই করো।</p></div>`}
 let NRX=null;
 function nrd(){let e=$('#nrd');if(!e){e=document.createElement('div');e.id='nrd';document.body.appendChild(e);let tx=0;e.addEventListener('touchstart',t=>{tx=t.touches[0].clientX},{passive:true});e.addEventListener('touchend',t=>{const d=t.changedTouches[0].clientX-tx,s=e.querySelector('.nrs');if(Math.abs(d)>90&&s&&s.scrollTop<9999)nstep_(d<0?1:-1)},{passive:true})}return e}
@@ -257,3 +261,15 @@ document.head.insertAdjacentHTML('beforeend',`<style>#m[data-v=news],#nrd{--text
 NAV.splice(2,0,['news','news']);drawNav();render();
 document.addEventListener('click',e=>{if(e.target.closest('[data-nrev]')){NREV=!NREV;return redraw()}const u=e.target.closest('.dgi.rev');if(u&&!e.target.closest('[data-nopen]'))u.classList.remove('rev')});
 document.head.insertAdjacentHTML('beforeend',`<style>.dgbar{display:flex;justify-content:space-between;align-items:center;margin:14px 0 8px;font-size:18px}.dg{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:14px 16px;margin-bottom:12px}.dg h2{margin:0;font-size:17px}.dg h2 span{font-size:12px;color:var(--mu)}.dg h4{margin:14px 0 4px;color:var(--br);font-size:13px}.dgi{padding:8px 0;border-top:1px dashed var(--ln)}.dgh{background:none;border:0;padding:0;color:inherit;font:inherit;font-weight:700;text-align:left;cursor:pointer}.dgh i{font-style:normal;color:var(--mu)}.dgi p{margin:4px 0 0;color:var(--mu);font-size:14px}.dgf{margin:6px 0 0;padding-left:18px;font-size:14px;line-height:1.6}.dgi.rev .dgf,.dgi.rev p{filter:blur(5px);cursor:pointer;user-select:none}</style>`);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rd]');if(!b)return;const r=RD(),id=b.dataset.rd,i=r.indexOf(id);i<0?r.push(id):r.splice(i,1);try{localStorage.setItem('bcsRead',JSON.stringify(r.slice(-800)))}catch(_){}redraw()});
+/* ---- ✨ Banglish → শুদ্ধ বাংলা ---- */
+const aiDeco=()=>{if(V!='admin')return;document.querySelectorAll('.redit input[data-ef$="|t"],.redit input[data-ef$="|lb"],.redit input[data-bk],#m textarea').forEach(el=>{if(el.parentElement.classList.contains('aiw'))return;const w=document.createElement('div');w.className='aiw';el.replaceWith(w);w.append(el);w.insertAdjacentHTML('beforeend','<button type="button" class="aib" title="AI: শুদ্ধ বাংলা">✨</button>')})};
+new MutationObserver(aiDeco).observe(document.querySelector('#m'),{childList:true});
+document.addEventListener('click',async e=>{const b=e.target.closest('.aib');if(!b)return;e.preventDefault();const el=b.parentElement.firstElementChild,v=el.value.trim();if(!v)return;
+ if(!GM.k)return toast('Settings-এ আগে Gemini key দাও');b.disabled=true;b.textContent='⏳';
+ try{const out=String(await gen('নিচের লেখাটা ইংরেজি অক্ষরে লেখা বাংলা (Banglish) বা বাংলা-ইংরেজি মিশ্র হতে পারে। অর্থ না বদলে শুদ্ধ বাংলা বানানে লেখো। আসল ইংরেজি নাম, বইয়ের ইংরেজি শিরোনাম ও ইংরেজি গ্রামার/সাহিত্যের পরিভাষা ইংরেজিতেই রাখো। শুধু ফলাফল দাও, কোনো ব্যাখ্যা, উদ্ধৃতি চিহ্ন বা ** নয়।\nলেখা: '+v,800,0)).replace(/\*+/g,'').replace(/^["'“]+|["'”]+$/g,'').trim();
+  if(out&&el.value.trim()==v){el.value=out;el.dispatchEvent(new Event('input',{bubbles:true}))}}
+ catch(x){toast(x.limit?'Gemini-র সীমা, একটু পরে চেষ্টা করো':'AI কাজ করেনি, key দেখো')}b.disabled=false;b.textContent='✨'});
+document.head.insertAdjacentHTML('beforeend',`<style>.aiw{display:flex;gap:6px;align-items:center;min-width:0;flex:1}.aiw>input,.aiw>textarea{flex:1;min-width:0}.redit .tk.ed .aiw{margin-top:8px}.redit .tk.ed .aiw .tp{margin:0}.aib{flex:none;border:1px solid var(--ln);background:var(--card);border-radius:10px;padding:8px 10px;cursor:pointer}.aib:disabled{opacity:.6}.redit .sf .aiw{flex:0 1 260px}
+.tkr{display:flex;align-items:center;background:var(--card);border:1px solid var(--ln);border-radius:12px;overflow:hidden;margin:10px 0}.tkr>b{padding:10px 12px;background:var(--br);color:#fff;font-size:13px;z-index:1}.tkr>div{overflow:hidden;flex:1}.tkr>div>div{display:flex;width:max-content;animation:tkm linear infinite}.tkr:hover>div>div,.tkr:focus-within>div>div{animation-play-state:paused}.tkr span{display:flex}.tkr button{background:none;border:0;border-right:1px solid var(--ln);color:var(--ink);padding:10px 18px;white-space:nowrap;cursor:pointer;font:inherit;font-size:14px}.tkr button:hover{color:var(--br);text-decoration:underline}@keyframes tkm{to{transform:translateX(-50%)}}
+.prg{margin:12px 0 0;font-size:13px;color:var(--mu)}.prg i{display:block;height:6px;background:var(--chip);border-radius:9px;margin-top:4px;overflow:hidden}.prg u{display:block;height:100%;background:var(--ok)}.dgi{position:relative;padding-right:34px}.tick{position:absolute;right:0;top:8px;width:24px;height:24px;border-radius:50%;border:2px solid var(--ln);background:none;color:var(--ok);cursor:pointer;font-weight:700}.dgi.read .dgh{color:var(--mu)}</style>`);
