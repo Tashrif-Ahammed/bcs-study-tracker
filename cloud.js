@@ -109,11 +109,11 @@ window.NSH={
 window.accountCard=()=>`<p class="mu">${Lg('ভার্সন','Version')} ${window.APPV||'-'}</p><div class="fld acc"><div class="row"><img src="${q(ME&&ME.photoURL)}" alt="" referrerpolicy="no-referrer"><div><b>${q(ME&&ME.displayName)}</b><br><small class="mu">${q(ME&&ME.email)}${ADMIN?' · অ্যাডমিন':''}</small></div><button class="btn" data-adm="logout" style="margin-left:auto">লগ আউট</button></div></div>`;
 
 /* ================= অ্যাডমিন ================= */
-let TAB='plan',DATA=null,FIND='',DRAFT=null,HIST=[];
-async function load(){const[u,a,b,h]=await Promise.all(['users','admins','blocked','history'].map(c=>c=='history'?db.collection(c).orderBy('at','desc').limit(10).get():db.collection(c).get()));
+let TAB='plan',DATA=null,FIND='',DRAFT=null,HIST=[],BKS=[],BKALL=false;
+async function load(){const[u,a,b,h,k]=await Promise.all([...['users','admins','blocked'].map(c=>db.collection(c).get()),db.collection('history').orderBy('at','desc').limit(40).get(),db.collection('history').where('kind','==','backup').get().catch(()=>({docs:[]}))]);
  DATA={users:u.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>(y.lastSeen||0)-(x.lastSeen||0)),admins:new Set(a.docs.map(d=>d.id)),blocked:new Set(b.docs.map(d=>d.id))};
  DATA.mails=OWNER?(await db.collection('adminEmails').get()).docs.map(d=>d.id):[];DATA.users.forEach(u=>{if(DATA.mails.includes(String(u.email).toLowerCase()))DATA.admins.add(u.id)});
-  HIST=h.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>y.at-x.at).slice(0,10)}
+  HIST=h.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.kind!='backup').sort((x,y)=>y.at-x.at).slice(0,10);BKS=k.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>y.at-x.at)}
 const again=()=>load().then(()=>{if(V=='admin')redraw()}).catch(e=>toast(' '+e.message));
 const day=t=>t?new Date(t).toLocaleString(LOC(),{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'—';
 const pagesOf=id=>{const r=ROWS.find(x=>x.id==id);return r?Object.values(r.done).reduce((a,v)=>a+v.filter(Boolean).length,0):0};
@@ -211,7 +211,7 @@ function weekHtml(w,x){const st=ad(W[0].st,7*x),ed=EDW.has(x),C=w.k=='C',dt=w.dt
   return`<div class="dr"><div class="dl"><b>${bn(d.getDate())}</b><small>${wdn(d)}</small></div><div class="dc">${ed?`<div class="dbar"><select data-ef="${x}|dt|${i}">${[['',Lg('অটো দিন','Auto')],['s',Lg('পড়ার দিন','Study day')],['x',Lg('এক্সাম দিন','Exam day')],['f',Lg('ছুটি','Free day')]].map(([v,l])=>opt(v,l,dt[i]||'')).join('')}</select>${C?`<button class="chip add" data-adm="iadd|${x}.${i}">＋ ${Lg('পড়া','Lesson')}</button>`:''}</div>`:''}${free[i]?`<div class="empty">${ic('leaf')} ${t('rest').split(' —')[0]}</div>`:''}${C&&i==exam?`<div class="empty ex">${ic('test')} ${q2(peName(w))}</div>`:''}${its.map(([it,j])=>ed?editItem(x,j,it):viewItem(it)).join('')}${!ed&&!its.length&&!free[i]&&!(C&&i==exam)?'<div class="empty">—</div>':''}</div></div>`}).join('');
  return`<details class="wkc${st<=T0()&&T0()<=days[6]?' now':''}" data-pw="${x}" ${OPENW.has(x)?'open':''}><summary><span class="wn">${bn(x+1)}</span><span class="wt"><b>${q2(peName(w))}</b><small>${fd(st)} – ${fd(days[6])}${pg?' · '+bn(pg)+' '+Lg('পৃষ্ঠা','pages'):''}${miss?' · ⚠ '+bn(miss)+' '+Lg('টপিক বাকি','topics missing'):''}</small></span></summary><div class="wb"><div class="er"><button class="btn${ed?' pri':''}" data-adm="wed|${x}">${ed?Lg('✓ হয়ে গেছে','✓ Done'):Lg('✎ এডিট','✎ Edit')}</button>${ed?`${C?`<button class="btn" data-adm="wcp|${x}">${Lg('⧉ কপি','⧉ Copy')}</button>`:''}<button class="btn del" data-adm="wrm|${x}">${Lg('মুছো','Delete')}</button>`:''}</div>${ed?`<div class="er">${C?`<label>${Lg('সাইকেল নং','Cycle no.')}<input type="number" min="1" data-ef="${x}|n" value="${w.n}"></label>`:''}<label class="grow">${Lg('সপ্তাহের নাম (ঐচ্ছিক)','Week name (optional)')}<input data-ef="${x}|lb" value="${q2(w.lb||'')}" maxlength="60"></label></div>`:''}${body}</div></details>`}
 function planTab(){if(!PE){PE=peFrom(SYL||DEF_SYL);initBooks()}
- return`<div class="redit"><div class="pbar"><h2>${Lg('রুটিন এডিটর','Routine Editor')} <small>v${window.APPV||''}</small></h2><span class="st${PDIRTY?' on':''}">${PDIRTY?Lg('● অসেভ পরিবর্তন','● Unsaved changes'):Lg('✓ সব সেভ আছে','✓ All saved')}</span><button class="btn" data-adm="pdisc">${Lg('বাতিল','Discard')}</button><button class="btn pri" data-adm="ppub">Publish</button></div>${PERR.length?`<div class="warn">${PERR.slice(0,8).map(q2).join('<br>')}</div>`:''}${shelf()}${PE.w.map(weekHtml).join('')}
+ return`<div class="redit"><div class="pbar"><h2>${Lg('রুটিন এডিটর','Routine Editor')} <small>v${window.APPV||''}</small></h2><span class="st${PDIRTY?' on':''}">${PDIRTY?Lg('● অসেভ পরিবর্তন','● Unsaved changes'):Lg('✓ সব সেভ আছে','✓ All saved')}</span><button class="btn" data-adm="bknow">💾 Backup</button><button class="btn" data-adm="pdisc">${Lg('বাতিল','Discard')}</button><button class="btn pri" data-adm="ppub">Publish</button></div>${PERR.length?`<div class="warn">${PERR.slice(0,8).map(q2).join('<br>')}</div>`:''}${bkCard()}${shelf()}${PE.w.map(weekHtml).join('')}
  <button class="btn pri plus" data-adm="addC">＋ ${Lg('নতুন সাইকেল','New cycle')}</button><div class="er"><button class="btn" data-adm="addR">＋ ${Lg('রিভিশন সপ্তাহ','Revision week')}</button><button class="btn" data-adm="addM">＋ ${Lg('মডেল টেস্ট','Model test')}</button></div></div>`}
 /* টাইপ করার সময় redraw হয় না, তাই পরের বাটনে click হারায় না */
 const mark=()=>{PDIRTY=true;const e=document.querySelector('.pbar .st');if(e){e.className='st on';e.textContent=Lg('● অসেভ পরিবর্তন','● Unsaved changes')}};
@@ -232,6 +232,18 @@ document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset
 document.addEventListener('change',e=>{const f=e.target.dataset&&e.target.dataset.ef;if(f)peSet(f,e.target.value,true)});
 document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.pw!=null)d.open?OPENW.add(+d.dataset.pw):OPENW.delete(+d.dataset.pw)},true);
 addEventListener('beforeunload',e=>{if(PDIRTY){e.preventDefault();e.returnValue=''}});
+
+
+/* ================= ব্যাকআপ (Firestore: history, kind='backup') ================= */
+const bkDay=t=>t?new Date(t).toLocaleString(LOC(),{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'—';
+const bkAgo=t=>{const m=Math.round((now()-t)/6e4);if(m<1)return Lg('এইমাত্র','just now');if(m<60)return Lg(bn(m)+' মিনিট আগে',m+' min ago');const h=Math.round(m/60);if(h<48)return Lg(bn(h)+' ঘণ্টা আগে',h+' h ago');return Lg(bn(Math.round(h/24))+' দিন আগে',Math.round(h/24)+' days ago')};
+const bkInfo=h=>{let w=0,c=0;try{const p=JSON.parse(h.plan||'null');if(p&&Array.isArray(p.w)){w=p.w.length;c=p.w.filter(x=>x.k=='C').length}}catch(e){}if(!w){const z=String(h.seq||'').trim();w=z?z.split(/\s+/).length:0;c=h.text?lessons(h.text):0}return Lg(bn(c)+' সাইকেল · '+bn(w)+' সপ্তাহ',c+' cycles · '+w+' weeks')};
+function bkCard(){const cur=SYL||DEF_SYL,L=BKALL?BKS:BKS.slice(0,5);
+ return`<div class="bkc"><div class="bkh"><h3>💾 ${Lg('ব্যাকআপ','Backups')} <small>(${bn(BKS.length)})</small></h3><button class="btn pri" data-adm="bknow">💾 ${Lg('এখনকার অবস্থা ব্যাকআপ করো','Back up current state')}</button></div>
+ <p class="mu">${Lg('এখন সবার কাছে যে routine live আছে (শেষ আপডেট: ','Routine currently live for everyone (last update: ')}${SYL?bkDay(SYL.at):Lg('বিল্ট-ইন','built-in')}${SYL&&SYL.by?' · '+q(SYL.by):''}${Lg(') — সেটাই Firestore-এ সেভ হবে। অসেভ এডিট এতে যায় না।',') is what gets saved to Firestore. Unsaved edits are not included.')}</p>
+ ${L.map(h=>`<div class="au bki"><div class="nm"><b>${q(h.label||Lg('ব্যাকআপ','Backup'))}</b><br><small class="mu">${bkDay(h.at)} · ${bkAgo(h.at)} · ${q(h.by||'')}<br>${bkInfo(h)}</small></div><div class="row"><button class="btn" data-adm="bkrestore|${q(h.id)}">↩ ${Lg('ফিরিয়ে আনো','Restore')}</button><button class="btn" data-adm="bkren|${q(h.id)}" title="${Lg('নাম বদলাও','Rename')}">✎</button><button class="btn del" data-adm="bkdel|${q(h.id)}" title="${Lg('মুছো','Delete')}">🗑</button></div></div>`).join('')||`<p class="mu">${Lg('এখনো কোনো ব্যাকআপ নেই। উপরের বাটনে চাপলেই প্রথমটা তৈরি হবে।','No backups yet. Press the button above to create the first one.')}</p>`}
+ ${BKS.length>5?`<button class="btn" data-adm="bkall">${BKALL?Lg('কম দেখাও','Show less'):Lg('সব '+bn(BKS.length)+'টি দেখো','Show all '+BKS.length)}</button>`:''}</div>`}
+(()=>{const s=document.createElement('style');s.textContent=`.bkc{border:1px solid var(--ln);background:var(--card);border-radius:14px;padding:12px;margin:10px 0}.bkh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}.bkh h3{margin:0}.bkc .bki{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--ln)}.bkc .bki .row{display:flex;gap:6px;align-items:center}.bkc .bki .del{margin-left:0}`;document.head.appendChild(s)})();
 
 const ACT={
  logout:out,reload:again,tab:k=>{TAB=k;if(k=='perm')PD=null;redraw()},
@@ -285,6 +297,20 @@ ppub:async()=>{const o=JSON.parse(JSON.stringify(PE)),er=[],ns=new Set();let cyc
   PERR=er;if(er.length){redraw();return toast(' '+er[0])}
   const leg=peLegacy(o),js=JSON.stringify(o);if(js.length>700000)return toast(' সিলেবাস অনেক বড় হয়ে গেছে');
   if(confirm('সব ইউজারের routine বদলে যাবে'+(drop?' ('+bn(drop)+'টি ফাঁকা পড়া বাদ যাবে)':'')+'। Publish করবে?'))await publish(leg.text,leg.seq,js)}
+});
+
+Object.assign(ACT,{
+ bknow:async()=>{const cur=SYL||DEF_SYL,lb=prompt(Lg('এই ব্যাকআপের নাম/নোট (ঐচ্ছিক, যেমন: "পরীক্ষার আগে"):','Name / note for this backup (optional):'),'');if(lb===null)return;
+  if(PDIRTY&&!confirm(Lg('এডিটরের অসেভ পরিবর্তন ব্যাকআপে যাবে না — শুধু এখন যা live আছে সেটা সেভ হবে। চালিয়ে যাবে?','Unsaved editor changes are not included — only the currently live routine is saved. Continue?')))return;
+  await db.collection('history').add({kind:'backup',label:lb.trim().slice(0,80),text:cur.text,seq:cur.seq,plan:cur.plan||'',at:now(),by:ME.email});toast(Lg('✅ ব্যাকআপ সেভ হয়েছে','✅ Backup saved'));await again()},
+ bkall:()=>{BKALL=!BKALL;redraw()},
+ bkren:async id=>{const h=BKS.find(x=>x.id==id);if(!h)return;const v=prompt(Lg('নতুন নাম:','New name:'),h.label||'');if(v===null)return;await db.collection('history').doc(id).update({label:v.trim().slice(0,80)});await again()},
+ bkdel:async id=>{const h=BKS.find(x=>x.id==id);if(!h||!confirm(Lg('এই ব্যাকআপ ('+bkDay(h.at)+') মুছে ফেলবে? আর ফেরানো যাবে না।','Delete this backup ('+bkDay(h.at)+')? This cannot be undone.')))return;await db.collection('history').doc(id).delete();toast(Lg('মুছে গেছে','Deleted'));await again()},
+ bkrestore:async id=>{const h=BKS.find(x=>x.id==id);if(!h)return;
+  if(!confirm(Lg('"'+(h.label||'ব্যাকআপ')+'" ('+bkDay(h.at)+') ফিরিয়ে আনবে? সব ইউজারের routine এই ভার্সনে বদলে যাবে। এখনকার অবস্থা আগে অটো-ব্যাকআপ হয়ে থাকবে।','Restore "'+(h.label||'Backup')+'" ('+bkDay(h.at)+')? Everyone\'s routine will change to this version. The current state is auto-backed-up first.')))return;
+  if(PDIRTY&&!confirm(Lg('এডিটরের অসেভ পরিবর্তন বাদ যাবে। চালিয়ে যাবে?','Unsaved editor changes will be lost. Continue?')))return;
+  const cur=SYL||DEF_SYL;await db.collection('history').add({kind:'backup',label:Lg('↩ Restore-এর আগের অবস্থা (অটো)','↩ Before restore (auto)'),text:cur.text,seq:cur.seq,plan:cur.plan||'',at:now(),by:ME.email});
+  await publish(h.text,h.seq,h.plan||'')}
 });
 document.addEventListener('click',e=>{const b=e.target.closest('[data-adm]');if(!b)return;const[a,id]=b.dataset.adm.split('|');Promise.resolve(ACT[a](id)).catch(x=>toast(' '+(x.code||x.message)))});
 document.addEventListener('input',e=>{if(e.target.id=='afind'){FIND=e.target.value;$('#alist').innerHTML=userList()}});

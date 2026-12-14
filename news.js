@@ -1,7 +1,7 @@
 /* ---- নিউজ কর্নার ---- */
 const gsv=()=>{sv('bcsGem',GM);window.keysSave&&keysSave(GM)};
 const qa=s=>esc(s).replace(/"/g,'&quot;');
-let NC=ld('bcsNews3',{});
+let NC=ld('bcsNews3',{});Object.keys(NC).forEach(k=>{if(!k.startsWith('day:')&&!(NC[k]&&NC[k].raw&&NC[k].raw.meta))delete NC[k]});
 let AI=ld('bcsAI',{});
 let NMD='day';
 let ND=iso(T0());
@@ -89,13 +89,56 @@ JSON অ্যারে দাও, প্রতিটিতে: {"id":"একই
   NST.n=Math.min(items.length,i+5);if(V=='news')redraw();await sleep(900)}
  if(NLIM)await trfb(items.filter(x=>!AI[x.id]));
  NBUSY=0;NST=null;if(V=='news')redraw()}
+
+/* ================= সপ্তাহ/মাসের হাইলাইট ইঞ্জিন =================
+   দৈনিক খবরের তালিকা নয় — পুরো সময়কাল স্ক্যান করে একই ঘটনা একাধিক সূত্রে/একাধিক দিনে
+   এসেছে কিনা মিলিয়ে সবচেয়ে "চোখে পড়ার মতো" ঘটনাগুলো বাছা হয় */
+const hlmode=key=>key.slice(0,key.indexOf(':'));
+const HLN=M=>M=='week'?{raw:14,show:10}:{raw:18,show:12};
+async function pool(tasks,n){let i=0;const out=[];await Promise.all(Array.from({length:Math.min(n,tasks.length)},async()=>{while(i<tasks.length){const f=tasks[i++];try{out.push(await f())}catch(e){}}}));return out}
+async function gnq(sec,a,b,qs){const bd=sec=='bd';return rss(await fx('https://news.google.com/rss/search?q='+encodeURIComponent(qs+' after:'+iso(ad(a,-1))+' before:'+iso(ad(b,1)))+(bd?'&hl=bn&gl=BD&ceid=BD:bn':'&hl=en&gl=US&ceid=US:en'),'text'),'Google News').map(x=>{const m=x.t.match(/^(.*) - ([^-]+)$/);return{...x,t:m?m[1]:x.t,src:m?m[2].trim():x.src,s:''}})}
+function hlwin(a,b,M){const w=[];if(M=='week'){for(let d=a;d<=b;d=ad(d,1))w.push([d,d])}else{for(let d=a;d<=b;d=ad(d,7)){const e=ad(d,6);w.push([d,e>b?b:e])}}return w}
+function hlpick(list,a,b,n,sec,M){const A=iso(a),B=iso(b);
+ const f=list.filter(x=>x.t&&x.u&&String(x.t).length>14&&!IND(x)&&!LFR.test(x.t)&&(!x.d||x.d>=A&&x.d<=B)),cl=[];
+ for(const x of f){const k=tk(x.t);let hit=null;for(const c of cl){let o=0;k.forEach(w=>c.k.has(w)&&o++);if((o>=2&&o/Math.min(k.size,c.k.size)>=.5)||o/(k.size+c.k.size-o||1)>.4){hit=c;break}}
+  if(hit)hit.m.push(x);else cl.push({k,m:[x]})}
+ const out=cl.map(c=>{const m=c.m,srcs=new Set(m.map(x=>String(x.src||'').toLowerCase())),days=new Set(m.map(x=>x.d).filter(Boolean)),wk=m.some(x=>x.k=='w'),gm=m.some(x=>x.k=='g'),
+   rep=[...m].sort((p,q)=>(q.s?1:0)-(p.s?1:0)||(p.k=='g'?-1:0)-(q.k=='g'?-1:0))[0],ds=[...days].sort(),
+   sc=3*Math.min(srcs.size,6)+2*Math.min(days.size,4)+(wk?5:0)+(gm?6:0);
+  return{...rep,d:ds[0]||rep.d||A,cnt:srcs.size,span:days.size,wk:wk?1:0,gm:gm?1:0,sc,id:'m'+hash(rep.u),sec}}).sort((p,q)=>q.sc-p.sc);
+ /* সময়ের ভারসাম্য: একই দিন/সপ্তাহ থেকে বেশি নিলে স্কোর কমে */
+ const bucket=x=>M=='week'?x.d:String(Math.max(0,Math.floor((pd(x.d)-a)/6048e5))),used={},sel=[];
+ while(sel.length<n&&out.length){let bi=0,bv=-1;out.forEach((x,i)=>{const v=x.sc*Math.pow(.82,used[bucket(x)]||0);if(v>bv){bv=v;bi=i}});const x=out.splice(bi,1)[0];used[bucket(x)]=(used[bucket(x)]||0)+1;sel.push(x)}
+ return{sel,scan:f.length}}
+async function collectHL(a,b,M){NLOG={};const live=iso(b)>=iso(T0()),cfg=HLN(M),S=['bd','intl'],wins=hlwin(a,b,M),mo=M=='month',
+ qs={bd:mo?['বাংলাদেশ','বাংলাদেশ সরকার OR অর্থনীতি OR নির্বাচন OR আদালত OR চুক্তি']:['বাংলাদেশ'],intl:mo?['world news','world government OR economy OR summit OR war OR agreement']:['world news']},C={bd:[],intl:[]};
+ await Promise.all(S.map(async s=>{const nt=[];wins.forEach(([x,y])=>qs[s].forEach(q=>nt.push(()=>gnq(s,x,y,q))));
+  const wt=[];wins.forEach(([x,y])=>{for(let d=x;d<=y;d=ad(d,1)){const dd=d;wt.push(()=>wce(s,dd,dd))}});
+  const jobs=[lg('Google News '+s,pool(nt,3).then(r=>r.flat().map(i=>({...i,k:'n'})))),lg('Wikipedia Events '+s,pool(wt,5).then(r=>r.flat().map(i=>({...i,k:'w'}))))];
+  if(live)FEEDS[s].forEach(([nm,u])=>jobs.push(lg(nm,feed(u,nm).then(r=>r.map(i=>({...i,k:'n'}))))));
+  if(GM.gn)jobs.push(lg('GNews '+s,gnews(s,a,b,live).then(r=>r.map(i=>({...i,k:'n'})))));
+  if(GM.k)jobs.push(lg('Gemini + Google Search '+s,gsearch(s,a,b,cfg.raw).then(r=>r.map(i=>({...i,k:'g'})))));
+  (await Promise.all(jobs)).forEach(r=>C[s].push(...r))}));
+ const R={},sc={};S.forEach(s=>{const o=hlpick(C[s],a,b,cfg.raw,s,M);R[s]=o.sel;sc[s]=o.scan});
+ R.meta={scan:sc.bd+sc.intl,src:new Set([...C.bd,...C.intl].map(x=>x.src)).size};return R}
+let NED={},NEDB=0;
+async function edpass(key){const c=NC[key];if(!c||c.ed||!GM.k||NEDB||NED[key])return;NED[key]=1;NEDB=key;if(V=='news')redraw();
+ try{const M=hlmode(key),per=M=='week'?'সপ্তাহ':'মাস',
+  items=[...c.raw.bd,...c.raw.intl].map(nm).filter(nlf).sort((p,q)=>HLF(q)-HLF(p)).slice(0,28);if(items.length<4)throw 0;
+  const ids=new Set(items.map(x=>x.id)),
+  o=jp(await gen(`তুমি অভিজ্ঞ বাংলাদেশি সংবাদ সম্পাদক। নিচে এই ${per}ের সবচেয়ে আলোচিত খবরের তালিকা (cnt = কতটি সূত্র ছেপেছে, d = তারিখ, sec = bd দেশ / intl বিশ্ব)। শুধু এই তালিকার তথ্য ব্যবহার করে JSON দাও, নিজে কিছু বানাবে না:
+{"story":"এই ${per}ের সারকথা ৪-৫ বাক্যে, গল্পের মতো সাজিয়ে — কী ঘটল, কোনটার সঙ্গে কোনটা জড়িত, কোনটা সবচেয়ে বড়","top":["সবচেয়ে গুরুত্বপূর্ণ ৩টি খবরের id, ক্রমানুসারে"],"themes":[{"e":"একটি ইমোজি","t":"থিমের ছোট নাম","d":"১ বাক্যে থিমটা কী","ids":["সংশ্লিষ্ট id ২-৪টি"]}],"qs":["BCS-এর জন্য সম্ভাব্য ৩টি প্রশ্ন, এই ফরম্যাটে: প্রশ্ন? → উত্তর (শুধু তালিকার তথ্য থেকে)"]}
+themes হবে ৩ থেকে ৫টি। খবর: `+JSON.stringify(items.map(x=>({id:x.id,h:x.h,c:String(x.c||'').slice(0,150),d:x.d,cnt:x.cnt||1,sec:x.sec}))),2500,1)),
+  ed={story:clean(o.story).slice(0,800),top:(o.top||[]).filter(i=>ids.has(i)).slice(0,3),themes:(o.themes||[]).slice(0,5).map(t=>({e:String(t.e||'📌').slice(0,4),t:clean(t.t).slice(0,40),d:clean(t.d).slice(0,240),ids:(t.ids||[]).filter(i=>ids.has(i)).slice(0,4)})).filter(t=>t.t),qs:(o.qs||[]).slice(0,3).map(x=>clean(x).slice(0,260)).filter(Boolean)};
+  if(!ed.story)throw 0;c.ed=ed;sv('bcsNews3',NC)}catch(e){}
+ NEDB=0;if(V=='news')redraw()}
 async function loadNews(force){const[a,b]=nrange(),key=nkey(a,b);if(NBUSY)return;if(!force&&(NC[key]||NERR[key]))return;
  NTRY[key]=1;if(force||!NC[key]){NBUSY=key;NST={s:'collect'};delete NERR[key];redraw();
-  try{const R=await collect(a,b);if(!R.bd.length&&!R.intl.length)throw new Error(nerr());
-   NC[key]={t:Date.now(),raw:R};Object.keys(NC).sort((x,y)=>NC[y].t-NC[x].t).slice(30).forEach(x=>delete NC[x]);sv('bcsNews3',NC)}
+  try{const M=hlmode(key),R=M!='day'?await collectHL(a,b,M):await collect(a,b);if(!R.bd.length&&!R.intl.length)throw new Error(nerr());
+   NC[key]={t:Date.now(),raw:R};delete NED[key];Object.keys(NC).sort((x,y)=>NC[y].t-NC[x].t).slice(30).forEach(x=>delete NC[x]);sv('bcsNews3',NC)}
   catch(e){NERR[key]=e.message;NBUSY=0;NST=null;if(V=='news')redraw();return}
   NBUSY=0}
- await enrich(key)}
+ await enrich(key);if(hlmode(key)!='day')await edpass(key)}
 async function nxinfo(x){
  const p=`তুমি একজন গবেষক-সাংবাদিক। নিচের খবরটি নিয়ে Google Search করে অতিরিক্ত তথ্য খুঁজে বাংলায় দাও।
 শিরোনাম: ${x.h}
@@ -184,7 +227,7 @@ function nprog(a){const r=RD(),d=a.filter(x=>r.includes(x.id)).length;return a.l
 function ndigest(title,arr){if(!arr.length)return'';const g={};arr.forEach(x=>{NIT[x.id]=x;(g[x.cat||'অন্যান্য']=g[x.cat||'অন্যান্য']||[]).push(x)});
  return`<section class="dg rise"><h2>${title} <span>${bn(arr.length)}টি</span></h2>${Object.entries(g).map(([c,l])=>`<h4>${ci(c)} ${esc(c)}</h4>${l.map(x=>{NNAV.push(x.id);const rd=RD().includes(x.id);return`<article class="dgi${NREV?' rev':''}${rd?' read':''}"><button class="tick" data-rd="${x.id}" title="পড়েছি">${rd?'✓':''}</button><button class="dgh" data-nopen="${x.id}">${esc(x.h)} <i>›</i></button>${facts(x.bcs)||(x.c?`<p>${esc(x.c)}</p>`:'')}</article>`}).join('')}`).join('')}</section>`}
 function nv(){const[a,b]=nrange(),key=nkey(a,b),c=NC[key],er=NERR[key],tdy=iso(b)==iso(T0()),
- head=`<div class="mast rise"><small>BCS প্রস্তুতি · দৈনিক পাঠ</small><h1>📰 নিউজ কর্নার</h1><p>${NMD=='day'?DL(a):fd(a)+' – '+DL(b)}</p></div>`;
+ head=`<div class="mast rise"><small>BCS প্রস্তুতি · ${NMD=='day'?'দৈনিক পাঠ':NMD=='week'?'সপ্তাহের সেরা খবর':'মাসের সেরা খবর'}</small><h1>📰 নিউজ কর্নার</h1><p>${NMD=='day'?DL(a):fd(a)+' – '+DL(b)}</p></div>`;
  const td=NMD=='month'?iso(T0()).slice(0,7):iso(T0()),cur=NMD=='month'?NMO:ND,
  ctl=`<div class="nctl rise"><div class="seg">${[['day','দিন'],['week','সপ্তাহ'],['month','মাস']].map(([k,l])=>`<button class="${NMD==k?'on':''}" data-nm="${k}">${l}</button>`).join('')}</div><div class="ndt">${NMD=='day'?'<button data-nd="-1" aria-label="আগের দিন">‹</button>':''}${NMD=='month'?`<input type="month" id="nmo" value="${NMO}" max="${td}">`:`<input type="date" id="nd" value="${ND}" max="${iso(T0())}">`}${NMD=='day'?`<button data-nd="1" aria-label="পরের দিন" ${ND>=iso(T0())?'disabled':''}>›</button>`:''}${cur!=td?`<button class="tdy" data-ntoday="1">${NMD=='day'?'আজ':NMD=='week'?'এই সপ্তাহ':'এই মাস'}</button>`:''}<button data-nref="1" title="নতুন করে আনো" aria-label="রিফ্রেশ">↻</button></div></div>`;
  if(!c&&!er&&!NBUSY)setTimeout(loadNews,0);
@@ -200,12 +243,13 @@ function nv(){const[a,b]=nrange(),key=nkey(a,b),c=NC[key],er=NERR[key],tdy=iso(b
  tk=[...bdA,...inA].slice(0,10).map(x=>esc(x.h)).join('<i>◆</i>'),
  ticker=tk?`<div class="nwtk rise"><b>● লাইভ</b><div><span>${tk}<i>◆</i>${tk}<i>◆</i></span><span>${tk}<i>◆</i>${tk}<i>◆</i></span></div></div>`:'',
  stats=`<div class="nwst rise"><span>📰 ${bn(all.length)}টি খবর</span><span>🎯 ${bn(nb)}টি BCS-প্রাসঙ্গিক</span><span>🧭 ${bn(new Set(all.map(x=>x.src)).size)}টি সূত্র</span><span>🕒 ${upd}</span></div>`;
+ if(NMD!='day'&&GM.k&&!c.ed&&!NBUSY&&!NEDB&&!NED[key]&&!pend)setTimeout(()=>edpass(key),0);
  let body='';
  if(NT=='sv')body=nglance('⭐ গুরুত্বপূর্ণ খবর (সবার মার্ক করা)',Object.values(NSV).sort((p,q)=>q.sv-p.sv));
- else body=nprog([...(NT!='intl'?bdA:[]),...(NT!='bd'?inA:[])])+`<div class="dgbar rise"><b>⚡ ${NMD=='day'?'আজকের ডাইজেস্ট':'ডাইজেস্ট'}</b><button class="fc${NREV?' on':''}" data-nrev="1">🧠 নিজেকে যাচাই</button></div>${NREV?'<p class="mu">শিরোনাম দেখে তথ্য মনে করো, তারপর ঝাপসা অংশে ট্যাপ করো।</p>':''}`+((NT!='intl'?ndigest('🇧🇩 বাংলাদেশ',bdA):'')+(NT!='bd'?ndigest('🌍 আন্তর্জাতিক',inA):'')||'<div class="empty">জাতীয় বা আন্তর্জাতিক কোনো ইস্যু পাওয়া যায়নি</div>');
+ else if(NMD!='day')body=nhl(c,bdA,inA,a,b);else body=nprog([...(NT!='intl'?bdA:[]),...(NT!='bd'?inA:[])])+`<div class="dgbar rise"><b>⚡ ${NMD=='day'?'আজকের ডাইজেস্ট':'ডাইজেস্ট'}</b><button class="fc${NREV?' on':''}" data-nrev="1">🧠 নিজেকে যাচাই</button></div>${NREV?'<p class="mu">শিরোনাম দেখে তথ্য মনে করো, তারপর ঝাপসা অংশে ট্যাপ করো।</p>':''}`+((NT!='intl'?ndigest('🇧🇩 বাংলাদেশ',bdA):'')+(NT!='bd'?ndigest('🌍 আন্তর্জাতিক',inA):'')||'<div class="empty">জাতীয় বা আন্তর্জাতিক কোনো ইস্যু পাওয়া যায়নি</div>');
  return head+ctl+stp()+(!NBUSY&&pend?`<div class="nwarn rise">${NLIM?`⚠️ ${NLIM=='limit'?'Gemini-র সীমা (সব মডেল চেষ্টা করা হয়েছে)':esc(NLIM)} — `:''}${bn(pend)}টি খবর এখনো আসল শিরোনামে দেখাচ্ছি। ${NLIM&&w?bn(w)+' সেকেন্ড পরে ':''}<button class="nai" data-nai="1">🧠 বাংলা করো</button></div>`:'')
  +(!GM.k?'<div class="nwarn rise">💡 Gemini key ছাড়াই চলছে (সাধারণ অনুবাদ)। key দিলে ভালো বাংলা সারাংশ, 🎯 BCS নোট ও সম্পর্কিত ছবি পাবে। <button class="nai" data-go="set">⚙️ সেটিংস</button></div>':'')
- +(NT!='sv'?nticker([...(NT!='intl'?bdA:[]),...(NT!='bd'?inA:[])]):'')+fl+body
+ +(NT!='sv'&&NMD=='day'?nticker([...(NT!='intl'?bdA:[]),...(NT!='bd'?inA:[])]):'')+fl+body
  +`<div class="nsrc rise"><b>সূত্র</b><div>${[...new Set(all.map(x=>x.src))].slice(0,12).map(s=>`<span>${esc(s)}</span>`).join('')}</div><p class="mu">আসল সূত্র থেকে সংগৃহীত, AI বাংলায় গুছিয়েছে ও পরীক্ষার তথ্য সাজিয়েছে (মূল খবরে মিলিয়ে নাও) · আপডেট ${upd}${NMU?' · '+esc(NMU.replace('models/','')):''}<br>শুধু হাই-রেজোলিউশন ছবি দেখানো হয়: খবরের নিজস্ব ছবি আগে, না থাকলে Wikipedia-র প্রতীকী ছবি (লেবেলসহ), তাও না থাকলে আর্ট। গুরুত্বপূর্ণ তথ্য মূল লিংকে যাচাই করো।</p></div>`}
 let NRX=null;
 function nrd(){let e=$('#nrd');if(!e){e=document.createElement('div');e.id='nrd';document.body.appendChild(e);let tx=0;e.addEventListener('touchstart',t=>{tx=t.touches[0].clientX},{passive:true});e.addEventListener('touchend',t=>{const d=t.changedTouches[0].clientX-tx,s=e.querySelector('.nrs');if(Math.abs(d)>90&&s&&s.scrollTop<9999)nstep_(d<0?1:-1)},{passive:true})}return e}
@@ -275,3 +319,31 @@ document.addEventListener('click',async e=>{const b=e.target.closest('.aib');if(
 document.head.insertAdjacentHTML('beforeend',`<style>.aiw{display:flex;gap:6px;align-items:center;min-width:0;flex:1}.aiw>input,.aiw>textarea{flex:1;min-width:0}.redit .tk.ed .aiw{margin-top:8px}.redit .tk.ed .aiw .tp{margin:0}.aib{flex:none;border:1px solid var(--ln);background:var(--card);border-radius:10px;padding:8px 10px;cursor:pointer}.aib{display:inline-flex;color:var(--br)}.aib.busy svg{animation:aisp 1s linear infinite}@keyframes aisp{to{transform:rotate(360deg)}}.redit .sf .sn{display:flex;gap:6px;align-items:center;min-width:0}.redit .sf .sn select{width:92px;flex:none}.redit .sf .sn input{color:var(--c);font-weight:600}.sf{grid-template-columns:minmax(0,300px) 1fr!important}@media(max-width:640px){.sf{grid-template-columns:1fr!important}}.aib:disabled{opacity:.6}.redit .sf .aiw{flex:0 1 260px}
 .tkr{display:flex;align-items:center;background:var(--card);border:1px solid var(--ln);border-radius:12px;overflow:hidden;margin:10px 0}.tkr>b{padding:10px 12px;background:var(--br);color:#fff;font-size:13px;z-index:1}.tkr>div{overflow:hidden;flex:1}.tkr>div>div{display:flex;width:max-content;animation:tkm linear infinite}.tkr:hover>div>div,.tkr:focus-within>div>div{animation-play-state:paused}.tkr span{display:flex}.tkr button{background:none;border:0;border-right:1px solid var(--ln);color:var(--ink);padding:10px 18px;white-space:nowrap;cursor:pointer;font:inherit;font-size:14px}.tkr button:hover{color:var(--br);text-decoration:underline}@keyframes tkm{to{transform:translateX(-50%)}}
 .prg{margin:12px 0 0;font-size:13px;color:var(--mu)}.prg i{display:block;height:6px;background:var(--chip);border-radius:9px;margin-top:4px;overflow:hidden}.prg u{display:block;height:100%;background:var(--ok)}.dgi{position:relative;padding-right:34px}.tick{position:absolute;right:0;top:8px;width:24px;height:24px;border-radius:50%;border:2px solid var(--ln);background:none;color:var(--ok);cursor:pointer;font-weight:700}.dgi.read .dgh{color:var(--mu)}</style>`);
+
+/* ================= হাইলাইট ভিউ ================= */
+const HLF=x=>(x.sc||0)+(x.imp||0)*3;
+const ORD=['১ম','২য়','৩য়','৪র্থ','৫ম','৬ষ্ঠ'];
+const nhrow=x=>{const d=pd(x.d);return`<button class="hlr" data-nopen="${x.id}" style="--h:${nhue(x)}"><span class="hld">${bn(d.getDate())}<small>${esc(fd(d).replace(/[0-9০-৯]+\s*/,''))}</small></span><span class="nwb"><span class="nwm"><span>${x.sec=='intl'?'🌍':'🇧🇩'}</span>${nmeta(x)}${x.cnt>1?`<span class="g">🔥 ${bn(x.cnt)}টি সূত্র</span>`:''}${x.span>1?`<span>⏳ ${bn(x.span)} দিন ধরে</span>`:''}</span><b class="nwt">${esc(x.h)}</b>${x.c?`<span class="nwx">${esc(x.c)}</span>`:''}</span><span class="nwa">›</span></button>`};
+function nhl(c,bdA,inA,a,b){const M=NMD,perG=M=='week'?'সপ্তাহের':'মাসের',cfg=HLN(M),ed=c.ed,key=nk(),meta=c.raw.meta||{},
+ fit=l=>[...l].sort((p,q)=>HLF(q)-HLF(p)).slice(0,cfg.show),all=[...(NT!='intl'?fit(bdA):[]),...(NT!='bd'?fit(inA):[])];
+ if(!all.length)return'<div class="empty">এই সময়ের জন্য উল্লেখযোগ্য জাতীয় বা আন্তর্জাতিক খবর পাওয়া যায়নি</div>';
+ all.forEach(x=>NIT[x.id]=x);
+ const rank=[...all].sort((p,q)=>HLF(q)-HLF(p)),top=[];
+ ((ed&&ed.top)||[]).forEach(id=>{const x=all.find(y=>y.id==id);x&&top.length<3&&!top.includes(x)&&top.push(x)});rank.forEach(x=>{top.length<3&&!top.includes(x)&&top.push(x)});
+ const mx=Math.max(1,...all.map(x=>x.cnt||1)),
+ auto=`${perG} জুড়ে ${bn(meta.scan||all.length)}টি খবর ঘেঁটে সবচেয়ে আলোচিত ${bn(all.length)}টি রাখা হয়েছে। সবচেয়ে বেশি সূত্রে এসেছে “${rank[0].h}”।`,
+ hero=`<section class="hlh rise"><span class="hle">✨ ${M=='week'?'এই সপ্তাহের':'এই মাসের'} সারকথা</span><p>${esc(ed?ed.story:auto)}</p><div class="hlc"><span>🔍 ${bn(meta.scan||all.length)}টি খবর যাচাই</span><span>🧭 ${bn(meta.src||0)}টি সূত্র</span><span>🔥 সর্বোচ্চ ${bn(mx)}টি সূত্রে ছাপা</span></div>${GM.k&&!ed?`<div class="hls">${NEDB?'✨ সম্পাদকীয় সারাংশ তৈরি হচ্ছে…':'<button class="nai" data-ned="1">✨ সম্পাদকীয় সারাংশ তৈরি করো</button>'}</div>`:''}</section>`,
+ lab=['🥇 সবচেয়ে আলোচিত','🥈 দ্বিতীয় সেরা','🥉 তৃতীয় সেরা'],
+ top3=`<section class="rise"><div class="hlt"><h2>🏆 ${perG} শীর্ষ ৩</h2></div><div class="hlg">${top.map((x,i)=>nfeat(x,i,lab[i])).join('')}</div></section>`,
+ themes=ed&&ed.themes.length?`<section class="rise"><div class="hlt"><h2>🧵 ${perG} ট্রেন্ড</h2></div><div class="hlts">${ed.themes.map(t=>`<div class="hlt1"><b>${esc(t.e)} ${esc(t.t)}</b><p>${esc(t.d)}</p><div>${t.ids.map(id=>NIT[id]?`<button data-nopen="${id}">${esc(String(NIT[id].h).slice(0,48))}${String(NIT[id].h).length>48?'…':''}</button>`:'').join('')}</div></div>`).join('')}</div></section>`:'',
+ bk=x=>M=='week'?x.d:String(Math.max(0,Math.floor((pd(x.d)-a)/6048e5))),G={};
+ [...all].sort((p,q)=>String(p.d).localeCompare(String(q.d))||HLF(q)-HLF(p)).forEach(x=>(G[bk(x)]=G[bk(x)]||[]).push(x));
+ const ks=Object.keys(G).sort(),lb=k=>{if(M=='week')return DL(pd(k));const s0=ad(a,7*k),e0=ad(s0,6);return(ORD[k]||bn(+k+1)+'ম')+' সপ্তাহ · '+fd(s0)+' – '+fd(e0>b?b:e0)};
+ ks.forEach(k=>G[k].forEach(x=>NNAV.includes(x.id)||NNAV.push(x.id)));
+ const tl=`<section class="rise"><div class="hlt"><h2>🗓️ কালানুক্রমে ${M=='week'?'দিনভিত্তিক':'সপ্তাহভিত্তিক'}</h2></div>${nprog(all)}${ks.map(k=>`<div class="hlw"><div class="hlwh"><b>${lb(k)}</b><span>${bn(G[k].length)}টি</span></div>${G[k].map(nhrow).join('')}</div>`).join('')}</section>`,
+ qs=ed&&ed.qs.length?`<section class="hlq rise"><div class="hlt" style="margin-top:8px"><h2>🎯 পরীক্ষায় আসতে পারে</h2></div>${ed.qs.map(t=>{const p=t.split('→');return`<details><summary>${esc(p[0].trim())}</summary><p>${esc(p.slice(1).join('→').trim()||'—')}</p></details>`}).join('')}<small class="mu">AI বানিয়েছে — মূল খবরে মিলিয়ে নাও।</small></section>`:'',
+ cats={};all.forEach(x=>{const k=x.cat||'অন্যান্য';cats[k]=(cats[k]||0)+1});const cm=Math.max(1,...Object.values(cats)),
+ heat=`<section class="hlcat rise"><div class="hlt" style="margin-top:8px"><h2>📊 বিষয়ের ভাগ</h2></div>${Object.entries(cats).sort((p,q)=>q[1]-p[1]).map(([k,v])=>`<div class="hlb"><span>${ci(k)} ${esc(k)}</span><i><u style="width:${v/cm*100}%"></u></i><em>${bn(v)}</em></div>`).join('')}</section>`;
+ return hero+top3+themes+tl+qs+heat}
+document.addEventListener('click',e=>{if(e.target.closest('[data-ned]')){const k=nk();delete NED[k];edpass(k)}});
+(()=>{const s=document.createElement('style');s.textContent=`.hlh{background:linear-gradient(135deg,var(--ac,#2563eb),#7c5cff);color:#fff;border-radius:22px;padding:18px 18px 14px;margin-bottom:6px;box-shadow:var(--sh)}.hle{font-size:12px;font-weight:700;letter-spacing:.04em;opacity:.92}.hlh p{font-size:16px;line-height:1.8;margin:8px 0 12px}.hlc{display:flex;gap:6px;flex-wrap:wrap}.hlc span{background:rgba(255,255,255,.2);border-radius:99px;padding:4px 10px;font-size:12px}.hls{margin-top:10px;font-size:13px}.hlt{display:flex;align-items:center;justify-content:space-between;margin:20px 2px 10px}.hlt h2{margin:0;font-size:18px}.hlg{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}.hlts{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}.hlt1{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;box-shadow:var(--sh)}.hlt1 p{margin:4px 0 8px;font-size:13.5px;color:var(--mu)}.hlt1 div{display:flex;flex-direction:column;gap:4px}.hlt1 button{background:var(--chip);border:0;border-radius:10px;padding:6px 10px;text-align:left;font-size:12.5px;color:inherit;cursor:pointer}.hlw{background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:var(--sh);padding:6px;margin-bottom:12px}.hlwh{display:flex;justify-content:space-between;padding:8px 10px 4px;font-size:13px;color:var(--mu)}.hlwh b{color:var(--text)}.hlr{display:grid;grid-template-columns:46px 1fr 18px;gap:8px;align-items:center;width:100%;border:0;background:none;text-align:left;color:var(--text);padding:10px;border-radius:16px;cursor:pointer;border-left:3px solid hsl(var(--h,220) 70% 55%)}.hlr:hover{background:var(--chip)}.hld{display:flex;flex-direction:column;align-items:center;font-weight:800;font-size:18px;line-height:1}.hld small{font-size:10px;font-weight:600;color:var(--mu);margin-top:3px}.hlq,.hlcat{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:6px 14px 12px;box-shadow:var(--sh);margin-bottom:14px}.hlq summary{cursor:pointer;padding:8px 0;font-weight:600}.hlq p{margin:0 0 8px;color:var(--mu)}.hlb{display:grid;grid-template-columns:130px 1fr 28px;gap:8px;align-items:center;font-size:13px;margin:6px 0}.hlb i{height:10px;background:var(--chip);border-radius:99px;overflow:hidden}.hlb u{display:block;height:100%;background:var(--ac,#2563eb);border-radius:99px}.hlb em{font-style:normal;color:var(--mu);text-align:right}@media(max-width:640px){.hlb{grid-template-columns:100px 1fr 24px}}`;document.head.appendChild(s)})();
